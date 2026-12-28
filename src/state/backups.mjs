@@ -1,33 +1,33 @@
-// 内容寻址原件：只存「原件」，同内容去重。
-// 铁律：已装甲的文件不能当原件，否则回滚会把装甲写回去。
+// Kho lưu trữ bản gốc định địa chỉ theo nội dung (content-addressed): chỉ lưu bản gốc nguyên bản, tự động khử trùng lặp theo mã băm.
+// Quy tắc bất biến: tuyệt đối không lưu tệp đã vá làm bản gốc, nếu không khi hoàn tác sẽ ghi ngược bản vá trở lại.
 //
-// 2026-12-10 修复（v3.1.1 补丁）：原件改存**用户级全局库**，不再只存在当前 kit 的 state 里。
-//
-// 事故场景：机器上 exe 已经是装甲态，用户另下一个新 kit 解压到新目录再跑安装 ——
-// 新 kit 的 shapeGate 看到「已装甲且 verify clean」就走 noop，于是**新 kit 里没有任何原件**。
-// 之后从新目录卸载，restoreOriginal 找不到 key → 报 `no-original` → exe 留在装甲态。
-// 修法：备份库固定放 %LOCALAPPDATA%\agarmor\host-backups（全机器共享），
-// 老的 kit 内备份仍然能读（向后兼容），新写入一律进全局库。
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+// Bản gốc được lưu tại kho dùng chung cấp người dùng (%LOCALAPPDATA%\agarmor\host-backups hoặc $HOME/agarmor/host-backups)
+// để khi người dùng giải nén phiên bản mới sang thư mục khác vẫn tìm lại được bản gốc để gỡ cài đặt sạch sẽ.
+// Vẫn hỗ trợ đọc ngược từ thư mục backup cục bộ của bộ cài cũ để tương thích ngược.
+import { existsSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { atomicWrite, ensureDir, readJson, sha256, sha16, writeJson } from '../util/fs.mjs'
 import { IS_WIN } from '../util/platform.mjs'
 
+/** Chuẩn hóa đường dẫn tệp (trên Windows bỏ qua khác biệt chữ hoa/thường của ổ đĩa và thư mục) */
 const normPath = (p) => {
   if (!p) return ''
   const r = resolve(String(p))
   return IS_WIN ? r.toLowerCase() : r
 }
 
-/** 全局原件库：跨 kit 共享，换目录卸载也能找回原件。
- *  AGARMOR_BACKUP_DIR 可覆盖（测试用，避免污染真实库）。 */
+/**
+ * Trả về đường dẫn thư mục kho bản gốc dùng chung cấp người dùng.
+ * Có thể ghi đè qua biến môi trường AGARMOR_BACKUP_DIR (dùng trong unit test để cô lập).
+ * @returns {string}
+ */
 export function globalBackupDir() {
   if (process.env.AGARMOR_BACKUP_DIR) return process.env.AGARMOR_BACKUP_DIR
   const base = process.env.LOCALAPPDATA || process.env.HOME || process.env.USERPROFILE || '.'
   return join(base, 'agarmor', 'host-backups')
 }
 
-/** 所有要查的库：全局库优先，其次当前 kit（兼容旧安装） */
+/** Danh sách các thư mục kho cần tra cứu: ưu tiên kho toàn cục, sau đó tới kho cục bộ của kit hiện tại */
 function backupDirs(cfg) {
   const dirs = [globalBackupDir()]
   if (cfg?.backupDir && cfg.backupDir !== dirs[0]) dirs.push(cfg.backupDir)
@@ -37,7 +37,7 @@ function backupDirs(cfg) {
 const metaIn = (dir, key) => join(dir, key + '.json')
 const bakIn = (dir, key) => join(dir, key + '.bak')
 
-/** 在多个库里找一个存在的原件路径 */
+/** Tìm đường dẫn tệp `.bak` tồn tại theo khóa `key` trong các kho */
 function findBak(cfg, key) {
   for (const d of backupDirs(cfg)) {
     const p = bakIn(d, key)
@@ -46,7 +46,14 @@ function findBak(cfg, key) {
   return null
 }
 
-/** 存一份原件；key 用内容哈希，天然去重。写入全局库。 */
+/**
+ * Lưu một bản gốc vào kho toàn cục; khóa `key` là 16 ký tự đầu của SHA-256 nên tự động khử trùng lặp.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {string} file - Đường dẫn tệp gốc
+ * @param {Buffer} buf - Nội dung nhị phân gốc
+ * @param {object} [meta] - Siêu dữ liệu bổ sung
+ * @returns {{ key: string, path: string }}
+ */
 export function saveOriginal(cfg, file, buf, meta = {}) {
   const dir = globalBackupDir()
   ensureDir(dir)
@@ -59,7 +66,14 @@ export function saveOriginal(cfg, file, buf, meta = {}) {
   return { key, path: bak }
 }
 
-/** 升级后：live 文件已被官方换成新版原件（无 marker）→ 先把新版存成原件 */
+/**
+ * Làm mới bản gốc sau khi host nâng cấp: nếu tệp hiện tại trên đĩa không chứa marker (tức là bản gốc mới từ hãng),
+ * tự động lưu bản mới này vào kho để lần hoàn tác sau khôi phục đúng phiên bản mới.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {string} file - Đường dẫn tệp cần kiểm tra
+ * @param {string} marker - Chuỗi đánh dấu đã vá
+ * @returns {{ refreshed: boolean, reason?: string, key?: string }}
+ */
 export function refreshStaleOriginal(cfg, file, marker) {
   if (!file || !existsSync(file)) return { refreshed: false, reason: 'missing' }
   const buf = readFileSync(file)
@@ -70,12 +84,13 @@ export function refreshStaleOriginal(cfg, file, marker) {
   return { refreshed: true, key }
 }
 
-/** 按当前 live 内容找到对应原件（内容匹配），返回路径 */
+/** Tìm đường dẫn tệp `.bak` khớp với nội dung hiện tại của `file` */
 export function findOriginalFor(cfg, file) {
   if (!file || !existsSync(file)) return null
   return findBak(cfg, sha16(readFileSync(file)))
 }
 
+/** Đọc bản gốc và metadata theo khóa `key` */
 export function getOriginal(cfg, key) {
   const p = findBak(cfg, key)
   if (!p) return null
@@ -86,7 +101,7 @@ export function getOriginal(cfg, key) {
   return { path: p, meta: null, buf: readFileSync(p) }
 }
 
-/** 列出全部原件（全局库 + 旧 kit 内），按时间倒序 */
+/** Liệt kê toàn bộ bản gốc từ cả kho toàn cục và kho cục bộ (khử trùng lặp, sắp xếp mới nhất trước) */
 export function listOriginals(cfg) {
   const out = []
   const seen = new Set()
@@ -104,6 +119,7 @@ export function listOriginals(cfg) {
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)))
 }
 
+/** Xóa một bản gốc khỏi tất cả các kho theo khóa `key` */
 export function dropOriginal(cfg, key) {
   for (const d of backupDirs(cfg)) {
     rmSync(bakIn(d, key), { force: true })
@@ -111,14 +127,25 @@ export function dropOriginal(cfg, key) {
   }
 }
 
-/** 找这个文件对应的原件 key（用于 verify 失败回滚；按 meta.file 规范化匹配，Windows 忽略盘符与目录大小写，取最新的） */
+/**
+ * Tìm khóa bản gốc mới nhất tương ứng với đường dẫn `file` (chuẩn hóa đường dẫn để không phân biệt hoa/thường trên Windows).
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {string} file - Đường dẫn tệp cần tìm bản gốc
+ * @returns {string|null}
+ */
 export function originalKeyFor(cfg, file) {
   const want = normPath(file)
   const list = listOriginals(cfg).filter((m) => m.file === file || normPath(m.file) === want)
   return list.length ? list[0].key : null
 }
 
-/** 就地还原：找到该文件的原件并写回（先刷新过期原件，升级后回的是新版原件） */
+/**
+ * Khôi phục tại chỗ tệp `file` về bản gốc (làm mới bản gốc trước nếu phát hiện tệp trên đĩa là bản sạch mới nâng cấp).
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {string} file - Đường dẫn tệp cần khôi phục
+ * @param {string|null} [marker] - Chuỗi đánh dấu đã vá
+ * @returns {{ restored: string, key: string }|null}
+ */
 export function restoreOriginal(cfg, file, marker = null) {
   if (marker) refreshStaleOriginal(cfg, file, marker)
   const key = originalKeyFor(cfg, file)
@@ -129,10 +156,9 @@ export function restoreOriginal(cfg, file, marker = null) {
   return { restored: file, key }
 }
 
-/** 有没有这个文件的原件（给 status/install 判红用） */
+/** Kiểm tra xem đã có bản gốc lưu trữ cho tệp `file` hay chưa */
 export function hasOriginalFor(cfg, file) {
   return Boolean(originalKeyFor(cfg, file))
 }
 
-import { readdirSync } from 'node:fs'
 function readdirSyncSafe(p) { try { return readdirSync(p) } catch { return [] } }

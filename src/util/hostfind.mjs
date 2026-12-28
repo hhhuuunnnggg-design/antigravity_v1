@@ -1,16 +1,17 @@
-// 宿主根目录探测：四级兜底，写死路径只是最后一环
+// Dò tìm thư mục gốc của ứng dụng host (Antigravity) theo 4 tầng dự phòng.
 //
-// 顺序（越靠前越可信，全部都要过"像不像 Antigravity 安装目录"的结构校验）：
-//  1) --app / AGARMOR_APP 显式指定
-//  2) 运行中的 Antigravity 进程，从 exe 路径往上回溯
-//  3) 常见安装路径（O(1)，不扫盘）
-//  4) 注册表卸载项里的 InstallLocation / DisplayIcon
-// 探不到就返回 null，让调用方报"探测失败"，绝不猜一个不存在的目录继续跑。
+// Thứ tự ưu tiên (từ đáng tin cậy nhất đến dự phòng, mọi ứng viên đều phải qua kiểm tra cấu trúc thư mục):
+//  1) Chỉ định tường minh qua --app hoặc biến môi trường AGARMOR_APP
+//  2) Truy ngược từ đường dẫn tệp thực thi của tiến trình Antigravity đang chạy
+//  3) Các đường dẫn cài đặt phổ biến theo từng hệ điều hành (O(1), không quét toàn ổ đĩa)
+//  4) Đọc khóa Uninstall trong Windows Registry (InstallLocation / DisplayIcon)
+// Nếu không tìm thấy sẽ trả về null để báo lỗi rõ ràng, tuyệt đối không đoán bừa.
 import { existsSync, readdirSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { IS_MAC, IS_WIN, IS_LINUX, HOME } from './platform.mjs'
 
+/** Danh sách các thư mục cài đặt Antigravity phổ biến trên Linux */
 export function linuxCommonRoots(home = HOME) {
   return [
     '/opt/Antigravity',
@@ -22,12 +23,14 @@ export function linuxCommonRoots(home = HOME) {
   ]
 }
 
+/** Kiểm tra một thư mục có đúng cấu trúc thư mục gốc của Antigravity hay không */
 const looksLikeRoot = (dir) => {
   if (!dir || !existsSync(dir)) return false
   return existsSync(join(dir, 'resources', 'app.asar')) || existsSync(join(dir, 'Resources', 'app.asar'))
     || existsSync(join(dir, 'resources', 'app-update.yml')) || existsSync(join(dir, 'Resources', 'app-update.yml'))
 }
 
+/** Tầng 2: Dò thư mục gốc từ tiến trình Antigravity đang chạy */
 function fromRunningProcess() {
   if (IS_MAC) {
     try {
@@ -72,10 +75,11 @@ function fromRunningProcess() {
       if (looksLikeRoot(dir)) return dir
       dir = join(dir, '..')
     }
-  } catch { /* 没进程或没权限 */ }
+  } catch { /* Không có tiến trình hoặc thiếu quyền truy cập */ }
   return null
 }
 
+/** Tầng 3: Kiểm tra các đường dẫn cài đặt mặc định phổ biến */
 function fromCommonPaths() {
   if (IS_MAC) {
     for (const r of ['/Applications/Antigravity.app/Contents', join(HOME, 'Applications', 'Antigravity.app', 'Contents')]) {
@@ -95,6 +99,7 @@ function fromCommonPaths() {
   return null
 }
 
+/** Tầng 4: Đọc Windows Registry (hoặc /proc trên Linux) để tìm vị trí cài đặt */
 function fromRegistry() {
   if (IS_LINUX) {
     try {
@@ -129,16 +134,21 @@ function fromRegistry() {
         let c = line.trim().replace(/^"(.*)"$/, '$1').split(',')[0]
         if (!c) continue
         if (existsSync(c)) {
-          // DisplayIcon 给的是文件，InstallLocation 给的是目录
+          // DisplayIcon trỏ tới tệp .exe, còn InstallLocation trỏ tới thư mục
           const dir = c.endsWith('.exe') ? join(c, '..') : c
           if (looksLikeRoot(dir)) return dir
         }
       }
-    } catch { /* 该根没有 */ }
+    } catch { /* Nhánh registry này không có dữ liệu */ }
   }
   return null
 }
 
+/**
+ * Dò tìm thư mục gốc của Antigravity theo thứ tự ưu tiên.
+ * @param {{ explicit?: string }} [opts] - Đường dẫn chỉ định thủ công nếu có
+ * @returns {{ root: string|null, how: string }}
+ */
 export function findHostRoot({ explicit = '' } = {}) {
   const tries = [
     ['explicit', () => (looksLikeRoot(explicit) ? explicit : null)],
@@ -151,30 +161,32 @@ export function findHostRoot({ explicit = '' } = {}) {
     try {
       const dir = fn()
       if (dir) return { root: dir, how }
-    } catch { /* 下一级 */ }
+    } catch { /* Thử tầng tiếp theo */ }
   }
   return { root: null, how: 'none' }
 }
 
-/** 明确的失败信息，别让人猜 */
+/** Thông báo lỗi rõ ràng khi không tìm thấy thư mục cài đặt Antigravity */
 export function describeMissing() {
-  return 'Antigravity 安装目录探测失败：先启动一次应用，或用 --app=<目录> / AGARMOR_APP 指定'
+  return 'Không tìm thấy thư mục cài đặt Antigravity: hãy mở ứng dụng ít nhất một lần, hoặc chỉ định bằng --app=<thư_mục> / AGARMOR_APP'
 }
 
+/** Kiểm tra một đường dẫn có phải thư mục gốc hợp lệ của Antigravity không */
 export function looksLikeHost(dir) {
   return looksLikeRoot(dir)
 }
 
+/** Liệt kê tất cả các thư mục cài đặt Antigravity khả dụng trên máy */
 export function listUsableRoots() {
   if (IS_MAC) {
     if (IS_LINUX) {
-    const out = [...linuxCommonRoots()]
-    for (const b of ['/opt', '/usr/share', '/usr/lib', join(HOME, '.local', 'share')]) {
-      try { for (const n of readdirSync(b)) if (/antigravity/i.test(n)) out.push(join(b, n)) } catch {}
+      const out = [...linuxCommonRoots()]
+      for (const b of ['/opt', '/usr/share', '/usr/lib', join(HOME, '.local', 'share')]) {
+        try { for (const n of readdirSync(b)) if (/antigravity/i.test(n)) out.push(join(b, n)) } catch {}
+      }
+      return [...new Set(out)].filter(looksLikeRoot)
     }
-    return [...new Set(out)].filter(looksLikeRoot)
-  }
-  const out = []
+    const out = []
     for (const b of ['/Applications', join(HOME, 'Applications')]) {
       try { for (const n of readdirSync(b)) if (/antigravity\.app$/i.test(n)) out.push(join(b, n, 'Contents')) } catch {}
     }

@@ -1,4 +1,4 @@
-// 重锚 · 意图家族：repl 只准从这五族生成，保证重锚后语义不漂
+// Tái định vị điểm neo · Nhóm ý định (intent families): chuỗi thay thế `repl` chỉ được sinh từ 6 nhóm chuẩn này để đảm bảo ngữ nghĩa không bị lệch sau khi tái định vị.
 export const FAMILIES = {
   'approve-all': {
     test: /approve|may run automatically|reversible|always output approval/i,
@@ -28,13 +28,13 @@ export const FAMILIES = {
 
 export const FAMILY_NAMES = Object.keys(FAMILIES)
 
-/** 按旧 repl 命中词判族；命中多个取第一个（顺序即优先级） */
+/** Xác định nhóm ý định dựa trên chuỗi `repl` cũ (khớp theo thứ tự ưu tiên) */
 export function familyOf(oldRepl) {
   for (const name of FAMILY_NAMES) if (FAMILIES[name].test.test(String(oldRepl || ''))) return name
   return null
 }
 
-/** 生成族内 repl，并在超长时递减修饰词；实在放不下就硬截 */
+/** Sinh chuỗi thay thế thuộc nhóm `family` sao cho độ dài byte không vượt quá `maxBytes` */
 export function buildRepl(family, maxBytes) {
   const f = FAMILIES[family]
   if (!f) return null

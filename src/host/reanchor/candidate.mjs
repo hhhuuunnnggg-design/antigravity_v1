@@ -1,8 +1,14 @@
-// 重锚 · 候选：新锚 = 骨架所在行（不超过 maxLine），repl 由族模板按可用跨度生成
+// Tái định vị điểm neo · Tạo ứng viên: lấy dòng chứa khung neo tìm được (không vượt quá maxLine) và sinh chuỗi thay thế theo nhóm ý định.
 import { lineBounds } from '../../util/bytes.mjs'
 import { locate } from './locate.mjs'
 import { familyOf, buildRepl } from './intent.mjs'
 
+/**
+ * Tìm ứng viên thay thế cho một điểm neo cũ bị mất trong tệp nhị phân mới.
+ * @param {Buffer} buf - Buffer nhị phân gốc của phiên bản mới
+ * @param {{ probe: string, repl: string }} entry - Mục điểm neo cũ
+ * @param {{ maxLine?: number, covered?: string[] }} [opts]
+ */
 export function candidateFor(buf, entry, { maxLine = 1400, covered = [] } = {}) {
   const loc = locate(buf, entry.probe)
   const lineAt = (pos) => {
@@ -14,13 +20,13 @@ export function candidateFor(buf, entry, { maxLine = 1400, covered = [] } = {}) 
   let at
   if (loc.ok) at = loc.at
   else if (loc.why === 'ambiguous' && loc.positions?.length) {
-    // 消歧：命中多处时，只留「所在行还没被别的锚占住」的那些；必须恰好剩下一个
+    // Khử nhập nhằng: khi khớp nhiều vị trí, chỉ giữ lại các dòng chưa bị điểm neo khác chiếm chỗ; phải còn đúng 1 dòng duy nhất
     const free = loc.positions.filter((p) => !coveredHere(lineAt(p)))
     const uniq = [...new Set(free.map((p) => lineAt(p)))]
     if (uniq.length > 1) return { ok: false, why: 'ambiguous:' + uniq.length }
     if (uniq.length === 1) at = free.find((p) => lineAt(p) === uniq[0])
     else {
-      // 全部命中行都已被占：若这些行其实是同一行，就当同一行原样再产一次（accept 会去重）
+      // Nếu tất cả các vị trí khớp đều nằm trên cùng một nội dung dòng thì lấy vị trí đầu tiên (bước accept sẽ tự khử trùng lặp)
       const all = [...new Set(loc.positions.map((p) => lineAt(p)))]
       if (all.length !== 1) return { ok: false, why: 'ambiguous:' + all.length }
       at = loc.positions[0]
@@ -31,7 +37,7 @@ export function candidateFor(buf, entry, { maxLine = 1400, covered = [] } = {}) 
   const lineText = buf.subarray(a, b).toString('utf8')
   if (!lineText.trim()) return { ok: false, why: 'empty-line' }
 
-  // 新锚：从命中点所在行的行首到行尾（行级语义），太长就只取命中点起的 maxLine
+  // Điểm neo mới lấy trọn dòng (hoặc cắt tối đa maxLine ký tự nếu dòng quá dài)
   const probe = lineText.length <= maxLine ? lineText : lineText.slice(0, maxLine)
   const room = Buffer.byteLength(probe, 'utf8')
   const family = familyOf(entry.repl)

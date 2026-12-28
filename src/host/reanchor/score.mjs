@@ -1,6 +1,11 @@
-// 重锚 · 打分：唯一命中 / 族一致 / 余量 / 相似度 / 行长
+// Tái định vị điểm neo · Chấm điểm ứng viên dựa trên: khớp duy nhất / khớp nhóm ý định / khoảng trống byte / độ tương đồng / độ dài dòng.
 export const MIN_SCORE = 60
 
+/**
+ * Chấm điểm độ tin cậy của một ứng viên tái định vị và phân loại thành `accept` / `review` / `manual`.
+ * @param {object} c - Ứng viên từ `candidateFor`
+ * @param {{ maxLine?: number }} [opts]
+ */
 export function scoreCandidate(c, { maxLine = 1400 } = {}) {
   const parts = []
   let score = 0
@@ -27,6 +32,7 @@ export function scoreCandidate(c, { maxLine = 1400 } = {}) {
   return { score, parts, band, ok: band !== 'manual' }
 }
 
+/** Tính hệ số tương đồng Dice dựa trên 3-gram ký tự giữa hai chuỗi */
 function similarity(a, b) {
   const x = String(a || '').toLowerCase()
   const y = String(b || '').toLowerCase()

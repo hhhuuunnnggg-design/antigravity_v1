@@ -1,5 +1,4 @@
-// 平台抽象（macOS 移植）：上游只支持 Windows，这里把平台差异收敛到一处。
-// Windows 行为保持原样；darwin 分支只在 process.platform==='darwin' 时生效。
+// Lớp trừu tượng đa nền tảng (Windows / macOS / Linux): gom toàn bộ khác biệt hệ điều hành về một nơi.
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -11,16 +10,20 @@ export const IS_LINUX = process.platform === 'linux'
 export const IS_POSIX = !IS_WIN
 export const HOME = homedir()
 
-/** 'Antigravity.exe' -> 'Antigravity'（macOS 进程名没有 .exe 后缀） */
+/** Chuyển tên tiến trình dạng 'Antigravity.exe' -> 'Antigravity' (macOS/Linux không có hậu tố .exe) */
 export const shortName = (name) => String(name || '').replace(/\.exe$/i, '')
 
-/** 从 Contents 目录推出 .app bundle 路径（非 mac 或非 bundle 时原样返回） */
+/** Suy ra đường dẫn `.app` bundle từ thư mục `Contents` (trả nguyên nếu không phải bundle) */
 export function appBundleOf(hostRoot) {
   if (!hostRoot) return hostRoot
   return basename(hostRoot) === 'Contents' ? dirname(hostRoot) : hostRoot
 }
 
-/** 单个 Mach-O 文件 ad-hoc 签名（arm64 上未签名/签名失效的可执行文件会被内核直接杀）。 */
+/**
+ * Ký ad-hoc cho một tệp Mach-O đơn lẻ trên macOS (trên Apple Silicon arm64, tệp thực thi mất chữ ký sẽ bị kernel SIGKILL ngay).
+ * @param {string} file - Đường dẫn tệp Mach-O
+ * @returns {{ ok: boolean, skipped?: boolean, err?: string }}
+ */
 export function adhocSignFile(file) {
   if (!IS_MAC || !file) return { ok: false, skipped: true }
   try {
@@ -32,14 +35,11 @@ export function adhocSignFile(file) {
 }
 
 /**
- * 改过 app.asar / language_server / app-update.yml 之后，bundle 的代码签名整体失效，
- * 不重签应用根本起不来——这一步在 Windows 上不存在，macOS 上是硬前置。
- * 只对真实 .app bundle 生效；单测里的临时目录（hostRoot 不是 Contents/Pods）直接跳过。
- *
- * 注意顺序：language_server 是 Resources/bin 下的独立 Mach-O，`codesign --deep` 只把它当
- * 资源封进 CodeResources、不会给它自己的签名——文件里还留着 Google 的旧签名但内容已改，
- * AMFI 在 Electron spawn 它时直接 SIGKILL（Startup failed: Language server exited ... signal=SIGKILL）。
- * 所以必须先给它单独 ad-hoc 签名，再 --deep 签 bundle 把新签名封进去。
+ * Ký lại toàn bộ `.app` bundle trên macOS sau khi sửa `app.asar` / `language_server` / `app-update.yml`.
+ * Lưu ý thứ tự: `language_server` là tệp Mach-O độc lập trong `Resources/bin`, lệnh `codesign --deep` không tự ký lại nó;
+ * vì vậy phải ký riêng `language_server` trước rồi mới chạy `codesign --deep` cho cả bundle.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @returns {{ ok: boolean, skipped?: boolean, bundle?: string, err?: string }}
  */
 export function signAppBundle(cfg) {
   if (!IS_MAC || !cfg?.hostRoot) return { ok: false, skipped: true }
@@ -48,7 +48,7 @@ export function signAppBundle(cfg) {
   if (!existsSync(join(bundle, 'Contents', 'MacOS'))) return { ok: false, skipped: true }
   if (cfg.binaryPath && existsSync(cfg.binaryPath)) {
     const ls = adhocSignFile(cfg.binaryPath)
-    if (!ls.ok) return { ok: false, bundle, err: 'language_server 单独签名失败：' + ls.err }
+    if (!ls.ok) return { ok: false, bundle, err: 'Ký riêng language_server thất bại: ' + ls.err }
   }
   try {
     execFileSync('codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'ignore', timeout: 300000 })

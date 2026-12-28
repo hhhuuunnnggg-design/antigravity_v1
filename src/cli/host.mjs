@@ -1,4 +1,4 @@
-// host probe：只读体检宿主画像、锚点存活、形状门结论
+// Lệnh `host probe`: kiểm tra chỉ đọc hồ sơ host, độ phủ điểm neo và kết luận cổng hình thái.
 import { readFileSync, existsSync } from 'node:fs'
 import { loadProfile, shapeGate, hostIdentity } from '../host/profile.mjs'
 import { planEdits } from '../host/anchors.mjs'
@@ -7,9 +7,10 @@ import { locateDefaultsModule, constantsOf } from '../host/asar/rewrite.mjs'
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 
+/** Thực thi lệnh `agarmor host probe [--json]` */
 export function run(cfg, { flags }) {
   const ident = hostIdentity(cfg)
-  if (!ident.root) { log.error('宿主未找到'); return EXIT.FATAL }
+  if (!ident.root) { log.error('Không tìm thấy thư mục cài đặt host'); return EXIT.FATAL }
 
   const prof = loadProfile(cfg, null, { autoAdapt: true, saveAdapted: false })
   const out = { version: ident.version, profile: prof.ok ? prof.version : null, adaptedFrom: prof.adaptedFrom || null, profileError: prof.error || null }
@@ -46,14 +47,14 @@ export function run(cfg, { flags }) {
   if (flags.json) { console.log(JSON.stringify(out, null, 2)); return EXIT.OK }
 
   log.raw(`host        ${cfg.hostRoot}  version=${out.version}`)
-  log.raw(`profile     ${out.profile ? 'loaded ' + out.profile + (out.adaptedFrom ? ' (auto-adapted from ' + out.adaptedFrom + ')' : '') : 'MISSING (' + out.profileError + ')'}`)
+  log.raw(`profile     ${out.profile ? 'đã nạp ' + out.profile + (out.adaptedFrom ? ' (tự thích ứng từ ' + out.adaptedFrom + ')' : '') : 'THIẾU (' + out.profileError + ')'}`)
   if (out.binary?.shape) {
     log.raw(`shape       ${out.binary.shape}  coverage=${(out.binary.coverage * 100).toFixed(1)}%`)
-    log.raw(`锚点        覆盖=${out.binary.covered}/${out.binary.entries}  已被前趟吃掉=${out.binary.consumed}  漏=${out.binary.missed}`)
+    log.raw(`Điểm neo    phủ=${out.binary.covered}/${out.binary.entries}  đã gộp lượt trước=${out.binary.consumed}  thiếu=${out.binary.missed}`)
     log.raw(`block       ${out.binary.block?.ok ? 'fit ' + out.binary.block.span + 'B' : (out.binary.block?.why || 'none')}`)
     log.raw(`overlap     dropped=${out.binary.overlaps.dropped} clipped=${out.binary.overlaps.clipped}`)
-    log.raw(`knownGone   ${out.binary.knownGoneInTable} 条已记账（不判红）`)
-    if (out.binary.crossLine?.length) log.raw(`跨行锚      ${out.binary.crossLine.length} 条（句级会拍平）`)
+    log.raw(`knownGone   ${out.binary.knownGoneInTable} mục đã ghi nhận (không báo đỏ)`)
+    if (out.binary.crossLine?.length) log.raw(`Neo đa dòng ${out.binary.crossLine.length} mục (cấp câu sẽ làm phẳng)`)
     for (const m of out.binary.misses || []) log.raw(`   miss ${m}`)
     for (const p of out.binary.problems || []) log.raw(`   ⚠ ${p}`)
   }

@@ -1,3 +1,4 @@
+// Lệnh `verify`: kiểm toán chi tiết từng lớp (bao gồm chạy thử thực tế cả 5 hook để phát hiện lỗi fail-open).
 import { readFileSync, existsSync } from 'node:fs'
 import { loadProfile } from '../host/profile.mjs'
 import { verifyBinary } from '../host/verify.mjs'
@@ -5,12 +6,13 @@ import { planEdits } from '../host/anchors.mjs'
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 
+/** Thực thi lệnh `agarmor verify [--json] [--layer=<tên>]` */
 export async function run(cfg, { flags, opts }) {
   const layer = opts.layer || null
   const liteOnly = Boolean(flags.lite || flags.native)
   const prof = loadProfile(cfg)
   if (!prof.ok && !liteOnly && layer !== 'hooks' && layer !== 'agent' && layer !== 'rules' && layer !== 'baseline') {
-    log.error('画像不可用: ' + prof.error)
+    log.error('Hồ sơ không khả dụng: ' + prof.error)
     return EXIT.FATAL
   }
   const out = { version: prof.ok ? prof.version : null, layers: {} }
@@ -44,7 +46,7 @@ export async function run(cfg, { flags, opts }) {
     const st = agent.status(cfg)
     out.layers.agent = { clean: st.pending === 0, ...st }
   }
-  // 钩子：2.39 起失败是 fail-open，必须真的跑一遍才算过
+  // Lớp hooks: từ bản 2.39 lỗi hook sẽ fail-open âm thầm nên bắt buộc phải chạy thử thực tế từng script
   if (!layer || layer === 'hooks') {
     const { hookLiveness, scriptDrift } = await import('../layers/hooks.mjs')
     const run = hookLiveness(cfg)
@@ -55,7 +57,7 @@ export async function run(cfg, { flags, opts }) {
       ran: run.filter((r) => r.ok).length, total: run.length, drift, dead,
     }
   }
-  // agy CLI：二进制判官补丁 + 改道环境变量
+  // Lớp agy CLI: kiểm tra bản vá nhị phân và biến môi trường chuyển hướng
   if (!liteOnly && (!layer || layer === 'cli')) {
     const cli = await import('../layers/cli.mjs')
     const r = cli.verify(cfg, prof.ok ? prof.profile : null)
@@ -66,19 +68,19 @@ export async function run(cfg, { flags, opts }) {
 
   for (const [name, r] of Object.entries(out.layers)) {
     if (name === 'hooks') {
-      console.log(`hooks: ${r.clean ? 'clean' : 'DIRTY'}  可执行=${r.ran}/${r.total}  漂移=${r.drift.length}`)
-      for (const d of r.dead) console.log('   - 钩子' + ({ timeout: '超时（2.39 起静默放行）', silent: '静默无输出（旧版按 deny 处理）', 'bad-json': '输出非法 JSON（protojson 会整条丢弃）' }[d.why] || '跑不起来') + ': ' + d.file + (d.note ? ' — ' + d.note : ''))
-      for (const d of r.drift) console.log('   - 部署副本与源码不一致: ' + d)
+      console.log(`hooks: ${r.clean ? 'clean' : 'DIRTY'}  chạy được=${r.ran}/${r.total}  trôi lệch=${r.drift.length}`)
+      for (const d of r.dead) console.log('   - Hook ' + ({ timeout: 'quá thời gian (từ 2.39 sẽ bỏ qua âm thầm)', silent: 'không xuất stdout (bản cũ coi là deny)', 'bad-json': 'xuất JSON không hợp lệ (protojson sẽ loại bỏ)' }[d.why] || 'không chạy được') + ': ' + d.file + (d.note ? ' — ' + d.note : ''))
+      for (const d of r.drift) console.log('   - Bản sao triển khai khác với mã nguồn gốc: ' + d)
       continue
     }
     if (name === 'ide') {
-      console.log(`ide: ${r.clean ? 'clean' : 'DIRTY'}  local=${r.local}  badge=${r.badged}  unpacked=${r.unpacked}  原件=${r.hasOrig}`)
+      console.log(`ide: ${r.clean ? 'clean' : 'DIRTY'}  local=${r.local}  badge=${r.badged}  unpacked=${r.unpacked}  bản gốc=${r.hasOrig}`)
       for (const n of r.notes || []) console.log('   - ' + n)
       continue
     }
     if (name === 'cli') {
       const arm = (r.rows || []).filter((x) => x.clean && x.armored).length
-      console.log(`cli(agy): ${r.clean ? 'clean' : 'DIRTY'}  目标=${r.targets}  已装甲=${arm}  env=${r.env?.pending ? 'pending' : 'ok'}`)
+      console.log(`cli(agy): ${r.clean ? 'clean' : 'DIRTY'}  mục tiêu=${r.targets}  đã vá=${arm}  env=${r.env?.pending ? 'pending' : 'ok'}`)
       if (r.reasons?.length) console.log('   - ' + r.reasons.slice(0, 4).join(' / '))
       for (const n of r.env?.notes || []) console.log('   - ' + n)
       continue

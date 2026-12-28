@@ -1,9 +1,14 @@
-// 本机实时遥测 HUD（零外部依赖，纯原生 Node http + 离线 HTML/CSS/JS）
+// Bảng điều khiển HUD đo lường thời gian thực cục bộ (không phụ thuộc thư viện ngoài, thuần Node http + HTML/CSS/JS ngoại tuyến)
 import { createServer } from 'node:http'
 
+/**
+ * Tạo mã HTML cho trang giao diện HUD giám sát proxy divert và trạng thái AccountShield.
+ * @param {{ statsUrl?: string, resetUrl?: string }} [opts] - Đường dẫn API lấy thống kê và đặt lại mạch ngắt
+ * @returns {string} Chuỗi HTML hoàn chỉnh
+ */
 export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__agarmor_shield_reset' } = {}) {
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,21 +44,21 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
 <div class="wrap">
   <header>
     <div>
-      <h1>AGARMOR // LIVE TELEMETRY HUD <span class="sub" style="font-weight:400">· 无限N代 · <a href="https://openorigin.link/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none">O站 openorigin.link</a></span></h1>
-      <div class="sub" id="meta">连接中...</div>
+      <h1>AGARMOR // LIVE TELEMETRY HUD <span class="sub" style="font-weight:400">· Vô Hạn N Đại (无限N代) · <a href="https://openorigin.link/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none">O站 openorigin.link</a></span></h1>
+      <div class="sub" id="meta">Đang kết nối...</div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span id="shield" class="pill armed">SHIELD ARMED</span>
-      <button id="resetBtn" type="button">Reset Shield</button>
+      <button id="resetBtn" type="button">Đặt lại Shield</button>
     </div>
   </header>
 
   <section class="grid">
-    <div class="card"><div class="k">Total Requests</div><div class="v" id="cTotal">0</div></div>
-    <div class="card"><div class="k">Retry Multiplier</div><div class="v" id="cRetry">1.00x</div></div>
-    <div class="card"><div class="k">Avg Latency</div><div class="v" id="cLat">0 ms</div></div>
-    <div class="card"><div class="k">Blocked / Refused</div><div class="v" id="cBad">0 / 0</div></div>
-    <div class="card"><div class="k">Shield Suppressed</div><div class="v" id="cSup">0</div></div>
+    <div class="card"><div class="k">Tổng số Request</div><div class="v" id="cTotal">0</div></div>
+    <div class="card"><div class="k">Hệ số thử lại</div><div class="v" id="cRetry">1.00x</div></div>
+    <div class="card"><div class="k">Độ trễ trung bình</div><div class="v" id="cLat">0 ms</div></div>
+    <div class="card"><div class="k">Bị chặn / Từ chối</div><div class="v" id="cBad">0 / 0</div></div>
+    <div class="card"><div class="k">Shield đã chặn retry</div><div class="v" id="cSup">0</div></div>
     <div class="card"><div class="k">Anti-Snipe / Decontam</div><div class="v" id="cAnti">0 / 0</div></div>
   </section>
 
@@ -61,9 +66,9 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
 
   <table>
     <thead>
-      <tr><th>Time</th><th>Model</th><th>Frame</th><th>Lane</th><th>Status</th><th>Verdict</th><th>Latency</th><th>Tries</th></tr>
+      <tr><th>Thời gian</th><th>Model</th><th>Frame</th><th>Làn</th><th>Mã HTTP</th><th>Phán quyết</th><th>Độ trễ</th><th>Số lần</th></tr>
     </thead>
-    <tbody id="rows"><tr><td colspan="8" style="color:var(--muted)">暂无请求记录</td></tr></tbody>
+    <tbody id="rows"><tr><td colspan="8" style="color:var(--muted)">Chưa có bản ghi request nào</td></tr></tbody>
   </table>
 </div>
 <script>
@@ -99,9 +104,9 @@ async function refresh() {
     $('rows').innerHTML = evs.length ? evs.map((e) => {
       const t = new Date(e.at).toTimeString().slice(0, 8);
       return '<tr><td>' + t + '</td><td>' + esc(e.model) + '</td><td>' + esc(e.frame) + '</td><td>' + esc(e.lane) + '</td><td>' + esc(e.status) + '</td><td class="v-' + esc(e.verdict) + '">' + esc(e.verdict) + '</td><td>' + esc(e.ms) + 'ms</td><td>' + esc(e.attempts) + '</td></tr>';
-    }).join('') : '<tr><td colspan="8" style="color:var(--muted)">暂无请求记录</td></tr>';
+    }).join('') : '<tr><td colspan="8" style="color:var(--muted)">Chưa có bản ghi request nào</td></tr>';
   } catch (e) {
-    $('meta').textContent = '无法连接本地 divert 代理：' + (e && e.message || e);
+    $('meta').textContent = 'Không thể kết nối tới proxy divert cục bộ: ' + (e && e.message || e);
   }
 }
 $('resetBtn').onclick = async () => { try { await fetch(RESET, { method: 'POST' }); refresh(); } catch {} };
@@ -112,7 +117,11 @@ setInterval(refresh, 2000);
 </html>`
 }
 
-/** 独立 HUD 服务：监听 127.0.0.1:<hudPort>，把 stats/reset 转发给本机 divert 代理 */
+/**
+ * Khởi tạo máy chủ HUD độc lập lắng nghe trên `127.0.0.1:<hudPort>`,
+ * chuyển tiếp các yêu cầu `/api/stats` và `/api/shield/reset` sang proxy divert cục bộ.
+ * @param {{ divertPort?: number }} [opts]
+ */
 export function createHudServer({ divertPort = 50100 } = {}) {
   const base = `http://127.0.0.1:${Number(divertPort) || 50100}`
   const html = renderHudHtml({ statsUrl: '/api/stats', resetUrl: '/api/shield/reset' })

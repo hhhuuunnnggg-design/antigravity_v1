@@ -1,4 +1,4 @@
-// 重锚 · 定位：先用**原文前缀**（保留标点）找，唯一命中才算数；原文全不中再用骨架兜底
+// Tái định vị điểm neo · Định vị: ưu tiên tìm bằng tiền tố nguyên văn (giữ dấu câu) để khớp duy nhất; nếu không thấy mới dùng khung đã bỏ dấu câu.
 import { windows, skeletonOf, rawWindows } from './normalize.mjs'
 
 export const MAX_HITS = 3
@@ -17,17 +17,22 @@ function hitsOf(buf, needle, cap = MAX_HITS) {
   return hits
 }
 
+/**
+ * Tìm vị trí byte của điểm neo cũ trong Buffer nhị phân mới.
+ * @param {Buffer} buf - Buffer nhị phân mới
+ * @param {string} probe - Chuỗi điểm neo cũ
+ */
 export function locate(buf, probe) {
   const tried = []
 
-  // 第一轮：原文前缀（最长优先），第一个唯一命中的就是答案
+  // Vòng 1: tìm theo cửa sổ nguyên văn (dài nhất trước), khớp duy nhất 1 vị trí là đạt
   for (const w of rawWindows(probe)) {
     const hits = hitsOf(buf, w)
     if (hits.length === 1) return { ok: true, at: hits[0], window: w, mode: 'raw' }
     tried.push({ window: w, hits: hits.length, mode: 'raw' })
   }
 
-  // 第二轮：去标点骨架（原文被整句改写但词还在时还能救）
+  // Vòng 2: tìm theo khung đã bỏ dấu câu (dự phòng khi câu bị viết lại nhẹ)
   const sk = skeletonOf(probe)
   if (sk) {
     for (const w of windows(sk)) {

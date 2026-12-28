@@ -1,12 +1,12 @@
-// app.asar 读取：只读解析头部，绝不修改。
+// Đọc tệp `app.asar`: chỉ đọc và phân tích phần header, tuyệt đối không sửa đổi tệp nguồn.
 //
-// 布局（本轮对 2.36.0 实测；与参考实现一致，但补了自洽断言）：
-//   u32@0 = 4（pickle 头）
-//   u32@4 = headerTotal
-//   u32@8 = payloadAligned
+// Bố cục nhị phân ASAR (Chromium Pickle):
+//   u32@0  = 4 (kích thước header pickle)
+//   u32@4  = headerTotal
+//   u32@8  = payloadAligned
 //   u32@12 = jsonLen
-//   json@16 (尾部 4 字节对齐) · 数据段起点 = 8 + headerTotal
-//   unpacked 条目只有 size/unpacked/integrity，没有 offset，内容在 app.asar.unpacked/
+//   json@16 (căn lề 4 byte ở cuối) · điểm bắt đầu vùng dữ liệu = 8 + headerTotal
+//   Các mục `unpacked` chỉ có size/unpacked/integrity, không có offset (nội dung nằm ở `app.asar.unpacked/`).
 import { readFileSync } from 'node:fs'
 
 const ALIGN = 4
@@ -14,6 +14,10 @@ const align4 = (n) => Math.ceil(n / ALIGN) * ALIGN
 
 export class AsarError extends Error {}
 
+/**
+ * Mở và phân tích cấu trúc tệp ASAR, kiểm tra tính tự nhất quán của header trước khi trả về danh sách mục.
+ * @param {string} path - Đường dẫn tới tệp app.asar
+ */
 export function openAsar(path) {
   const buf = readFileSync(path)
   if (buf.length < 16) throw new AsarError('too-small')
@@ -22,7 +26,7 @@ export function openAsar(path) {
   const payloadAligned = buf.readUInt32LE(8)
   const jsonLen = buf.readUInt32LE(12)
 
-  // 三条自洽：JSON 放得下、headerTotal 就是 align4(4+jsonLen)+4、payloadAligned 就是 align4(4+jsonLen)
+  // Ba kiểm tra tự nhất quán: JSON không vượt quá kích thước tệp, headerTotal và payloadAligned khớp công thức căn lề 4 byte
   const problems = []
   if (16 + jsonLen > buf.length) problems.push('json-overruns')
   if (headerTotal !== align4(4 + jsonLen) + 4) problems.push('headerTotal-mismatch')
@@ -43,6 +47,7 @@ export function openAsar(path) {
   }
 }
 
+/** Duyệt đệ quy cây thư mục JSON trong header ASAR để làm phẳng thành danh sách entries */
 function walk(node, prefix, out) {
   for (const [name, child] of Object.entries(node.files || {})) {
     const path = prefix + '/' + name
@@ -56,6 +61,7 @@ function walk(node, prefix, out) {
   }
 }
 
+/** Đọc nội dung Buffer của một tệp đóng gói theo đường dẫn bên trong ASAR */
 export function readEntry(asar, path) {
   const e = asar.entries.find((x) => x.path === path)
   if (!e) return null
@@ -64,6 +70,7 @@ export function readEntry(asar, path) {
   return asar.buf.subarray(start, start + e.size)
 }
 
+/** Tìm các tệp đóng gói trong ASAR có chứa đồng thời tất cả các chuỗi `needles` */
 export function findByContent(asar, needles, { maxBytes = 1 << 20, maxCandidates = 2 } = {}) {
   const hits = []
   for (const e of asar.packed) {

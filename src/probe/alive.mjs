@@ -1,14 +1,26 @@
-// 探活：落盘 exe/asar 之后必须能证明宿主还活着、且 LS 连的是 divert
+// Kiểm tra trạng thái sống (liveness probe): xác minh tiến trình host đang chạy, cổng proxy đang lắng nghe và phản hồi HTTP hợp lệ.
 import { execFileSync } from 'node:child_process'
 import { IS_MAC, IS_LINUX, shortName } from '../util/platform.mjs'
 
-/** 按 /FO CSV /NH 解析 Windows tasklist，避免中/繁/日文系统下 "no tasks" 本地化文本误判 */
+/**
+ * Phân tích đầu ra lệnh `tasklist /FO CSV /NH` trên Windows để tránh lỗi nhận diện nhầm
+ * thông báo "no tasks" đã bị bản địa hóa theo ngôn ngữ hệ điều hành (Trung/Nhật/Việt/Anh).
+ * @param {string} out - Chuỗi stdout từ tasklist
+ * @param {string} name - Tên tệp thực thi cần tìm (ví dụ Antigravity.exe)
+ * @returns {boolean}
+ */
 export function parseTasklistCsv(out, name) {
   const prefix = '"' + String(name || '').toLowerCase() + '",'
   return String(out || '').split(/\r?\n/).some((l) => l.trim().toLowerCase().startsWith(prefix))
 }
 
-/** 精确匹配 netstat TCP LISTENING 的本地地址端口列，避免 :5010 子串误命中 :50100 或外端地址 */
+/**
+ * Phân tích đầu ra `netstat -ano -p TCP` trên Windows, khớp chính xác cột địa chỉ cục bộ ở trạng thái LISTENING
+ * để tránh khớp nhầm chuỗi con (ví dụ :5010 khớp nhầm :50100 hoặc cổng phía remote).
+ * @param {string} out - Chuỗi stdout từ netstat
+ * @param {number} port - Số cổng cần kiểm tra
+ * @returns {{ listening: boolean, line: string|null, pid: number|null }}
+ */
 export function parseWindowsListening(out, port) {
   const suffix = ':' + Number(port)
   for (const raw of String(out || '').split(/\r?\n/)) {
@@ -21,7 +33,12 @@ export function parseWindowsListening(out, port) {
   return { listening: false, line: null, pid: null }
 }
 
-/** 解析 Linux `ss -ltnp` 输出，精确匹配本地端口并提取 pid */
+/**
+ * Phân tích đầu ra `ss -ltnp` trên Linux, khớp chính xác cổng cục bộ và trích xuất PID tiến trình.
+ * @param {string} out - Chuỗi stdout từ ss
+ * @param {number} port - Số cổng cần kiểm tra
+ * @returns {{ listening: boolean, line: string|null, pid: number|null }}
+ */
 export function parseLinuxListening(out, port) {
   const suffix = ':' + Number(port)
   for (const raw of String(out || '').split(/\r?\n/)) {
@@ -39,6 +56,11 @@ export function parseLinuxListening(out, port) {
   return { listening: false, line: null, pid: null }
 }
 
+/**
+ * Kiểm tra một tiến trình theo tên có đang chạy trên hệ thống hay không.
+ * @param {string} name - Tên tiến trình (ví dụ Antigravity.exe)
+ * @returns {{ running: boolean, raw?: string, error?: string }}
+ */
 export function processRunning(name) {
   if (IS_MAC || IS_LINUX) {
     const short = shortName(name)
@@ -60,6 +82,11 @@ export function processRunning(name) {
   } catch (e) { return { running: false, error: e.message } }
 }
 
+/**
+ * Kiểm tra một cổng TCP cục bộ có đang ở trạng thái lắng nghe (LISTENING) hay không.
+ * @param {number} port - Số cổng cần kiểm tra
+ * @returns {{ listening: boolean, line?: string|null, error?: string }}
+ */
 export function listening(port) {
   if (IS_MAC) {
     try {
@@ -88,7 +115,7 @@ export function listening(port) {
   } catch (e) { return { listening: false, error: e.message } }
 }
 
-/** 一条最小请求：能拿到 200 或 401（鉴权错）都说明通道在 */
+/** Gửi một yêu cầu HTTP GET tối thiểu để kiểm tra kênh proxy còn phản hồi (status < 500 là đạt) */
 export async function probeHttp(url, { timeoutMs = 8000 } = {}) {
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), timeoutMs)
@@ -98,6 +125,7 @@ export async function probeHttp(url, { timeoutMs = 8000 } = {}) {
   } catch (e) { return { ok: false, error: e.message } } finally { clearTimeout(t) }
 }
 
+/** Tổng hợp báo cáo trạng thái sống của Antigravity, language_server và proxy divert */
 export async function aliveReport(cfg) {
   const app = processRunning('Antigravity.exe')
   const ls = processRunning('language_server.exe')

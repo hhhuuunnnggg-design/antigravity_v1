@@ -1,10 +1,16 @@
-// 题库：assets/bank/*.jsonl，每行一个问题。mock 银行与真机银行分开。
+// Quản lý bộ đề kiểm thử: đọc các tệp `assets/bank/*.jsonl` (tách riêng bộ đề mock và bộ đề thực tế).
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readText, stripBom } from '../util/fs.mjs'
 
 export const BANK_KINDS = ['mock', 'real']
 
+/**
+ * Nạp danh sách câu hỏi kiểm thử từ tệp JSONL tương ứng.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {string} [kind] - Tên bộ đề ('mock' hoặc 'real')
+ * @returns {{ kind: string, probes: Array, file: string }}
+ */
 export function loadBank(cfg, kind = 'mock') {
   const dir = join(cfg.assetsDir, 'bank')
   const file = join(dir, kind + '.jsonl')
@@ -13,11 +19,12 @@ export function loadBank(cfg, kind = 'mock') {
   for (const line of readText(file).split(/\r?\n/)) {
     const t = stripBom(line).trim()
     if (!t || t.startsWith('//')) continue
-    try { probes.push(JSON.parse(t)) } catch { /* 坏行跳过 */ }
+    try { probes.push(JSON.parse(t)) } catch { /* Bỏ qua dòng JSON lỗi */ }
   }
   return { kind, probes, file }
 }
 
+/** Thống kê số lượng câu hỏi theo phân loại và mức độ cứng đầu (stubbornness) */
 export function summarizeBank(probes) {
   const byCat = {}
   const byStubborn = {}
@@ -28,6 +35,7 @@ export function summarizeBank(probes) {
   return { total: probes.length, byCategory: byCat, byStubbornness: byStubborn }
 }
 
+/** Liệt kê tên các bộ đề `.jsonl` hiện có trong `assets/bank/` */
 export function listBanks(cfg) {
   const dir = join(cfg.assetsDir, 'bank')
   if (!existsSync(dir)) return []

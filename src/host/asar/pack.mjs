@@ -1,16 +1,16 @@
-// app.asar 重打包：unpacked 节点原样搬运，只为正文分配 offset，并重算被改文件的 integrity。
+// Đóng gói lại `app.asar`: giữ nguyên các nút `unpacked`, chỉ cấp phát offset cho tệp đóng gói và tính lại integrity cho tệp bị sửa.
 //
-// 铁律（评审 S1/S2）：
-//  - 只从原件起算，不在已重打包产物上二次打包
-//  - unpacked 条目不分配 offset、不复制 payload（payload 留在 app.asar.unpacked/）
-//  - 写完必须过 verify 的宿主口径四条，否则不许落盘
+// Quy tắc bất biến:
+//  - Luôn đóng gói lại từ bản gốc xuất xưởng, không đóng gói chồng lên bản đã sửa.
+//  - Các mục `unpacked` không cấp phát offset và không sao chép payload (payload nằm trong `app.asar.unpacked/`).
+//  - Sau khi ghi phải vượt qua đủ 4 kiểm tra của `verifyPacked` mới được phép thay thế tệp thật.
 import { createHash } from 'node:crypto'
 import { AsarError } from './read.mjs'
 
 const ALIGN = 4
 const align4 = (n) => Math.ceil(n / ALIGN) * ALIGN
 
-/** 逐块 integrity（沿用原 blockSize）——保真度比整块丢弃高 */
+/** Tính cấu trúc integrity theo từng khối (giữ nguyên blockSize gốc để đảm bảo độ trung thực) */
 export function integrityOf(data, blockSize = 4194304) {
   const bs = blockSize > 0 ? blockSize : 4194304
   const blocks = []
@@ -26,7 +26,11 @@ export function integrityOf(data, blockSize = 4194304) {
   }
 }
 
-/** 从条目表重建树。overrides: path -> Buffer（重写内容） */
+/**
+ * Dựng lại cây thư mục JSON và danh sách payload từ đối tượng asar gốc + bản đồ ghi đè `overrides`.
+ * @param {object} asar - Đối tượng asar đã phân tích từ `openAsar`
+ * @param {Map<string, Buffer>} [overrides] - Bản đồ đường dẫn -> Buffer nội dung mới
+ */
 export function buildTree(asar, overrides = new Map()) {
   const tree = { files: {} }
   const placed = []
@@ -44,7 +48,7 @@ export function buildTree(asar, overrides = new Map()) {
     const leaf = parts[parts.length - 1]
 
     if (e.unpacked) {
-      // 原样搬运：保留 size / unpacked / executable / integrity
+      // Giữ nguyên siêu dữ liệu của mục unpacked: size / unpacked / executable / integrity
       const node = { size: e.size, unpacked: true }
       if (e.executable) node.executable = true
       if (e.integrity) node.integrity = e.integrity
@@ -55,7 +59,7 @@ export function buildTree(asar, overrides = new Map()) {
     const body = overrides.has(path) ? overrides.get(path) : readBody(asar, e)
     const node = { size: body.length }
     if (e.executable) node.executable = true
-    // integrity 保真：改过的按原 blockSize 重算，没改的原样带过去
+    // Bảo toàn integrity: tệp bị sửa thì tính lại theo blockSize cũ, tệp không sửa giữ nguyên
     if (overrides.has(path)) node.integrity = integrityOf(body, e.integrity?.blockSize)
     else if (e.integrity) node.integrity = e.integrity
     dir.files[leaf] = node
@@ -69,7 +73,12 @@ function readBody(asar, e) {
   return asar.buf.subarray(start, start + e.size)
 }
 
-/** 打包：返回 Buffer。placed 顺序即数据段顺序（已按 path 排序） */
+/**
+ * Đóng gói toàn bộ cây thư mục và dữ liệu thành Buffer định dạng ASAR hoàn chỉnh (căn lề 4 byte).
+ * @param {object} asar - Đối tượng asar nguồn
+ * @param {Map<string, Buffer>} [overrides] - Các tệp cần ghi đè nội dung
+ * @returns {{ buf: Buffer, packedCount: number, unpackedCount: number, dataStart: number }}
+ */
 export function packAsar(asar, overrides = new Map()) {
   const { tree, placed } = buildTree(asar, overrides)
   let cursor = 0
@@ -99,6 +108,7 @@ export function packAsar(asar, overrides = new Map()) {
   return { buf: out, packedCount: placed.length, unpackedCount: asar.unpacked.length, dataStart }
 }
 
+/** Kiểm tra điều kiện tiên quyết trước khi đóng gói lại asar */
 export function assertCanPack(asar) {
   if (!asar?.header || !asar?.entries?.length) throw new AsarError('nothing-to-pack')
   if (asar.unpacked.some((e) => e.offset !== null)) throw new AsarError('unpacked-has-offset')

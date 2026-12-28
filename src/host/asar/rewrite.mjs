@@ -1,13 +1,13 @@
-// 常量重写：把 asar 里的端点常量改指本地（评审 S3）
+// Viết lại hằng số endpoint trong `app.asar` để chuyển hướng về proxy cục bộ.
 //
-// 为什么不是字符串等长补丁：asar 不是 PE，整文件替换即可，长度随便；
-// 等长补空格会得到带尾空格的 URL。
-// 定位只认内容特征（同一文件里同时出现 LS_CLOUD_CODE_ENDPOINT 与 --cloud_code_endpoint），
-// 不写死 dist/languageServer.js 这种会变的路径。候选为 0 或超过 maxCandidates 就 blocked。
+// Khác với tệp nhị phân PE/Mach-O, ASAR cho phép thay thế nguyên tệp JS với độ dài tùy ý (không cần đệm khoảng trắng).
+// Định vị module dựa trên đặc trưng nội dung (chứa đồng thời `LS_CLOUD_CODE_ENDPOINT` và `--cloud_code_endpoint`),
+// không gán cứng đường dẫn tệp để tránh gãy khi bundler đổi tên file.
 import { openAsar, readEntry, findByContent } from './read.mjs'
 
 export const LOCAL_HINT = '127.0.0.1:'
 
+/** Tìm module chứa hằng số endpoint mặc định của Language Server bên trong ASAR */
 export function locateDefaultsModule(asar, spec = {}) {
   const needles = spec.mustContain || ['LS_CLOUD_CODE_ENDPOINT', '--cloud_code_endpoint']
   const maxCandidates = spec.maxCandidates ?? 2
@@ -17,14 +17,14 @@ export function locateDefaultsModule(asar, spec = {}) {
   return { ok: true, path: hits[0], hits }
 }
 
-/** 提取形如 'https://...' 的单引号常量 */
+/** Trích xuất các hằng số URL dạng chuỗi nháy đơn `'https://...'` hoặc `'http://...'` */
 export function constantsOf(text) {
   return [...text.matchAll(/'https?:\/\/[^'\s]+'/g)].map((m) => m[0])
 }
 
 /**
- * 构建重写后的 overrides。
- * 已经指向本地 → changed=false（幂等）。
+ * Tạo Buffer nội dung mới cho module endpoint trỏ về `base` (ví dụ `http://127.0.0.1:50100`).
+ * Nếu đã trỏ đúng về `base` thì trả về `changed: false` (tính lũy đẳng).
  */
 export function rewriteEndpoints(asar, { modulePath, base }) {
   const before = readEntry(asar, modulePath)
@@ -50,6 +50,7 @@ export function rewriteEndpoints(asar, { modulePath, base }) {
   }
 }
 
+/** Mở tệp ASAR, định vị module endpoint và tạo bản ghi đè trong một bước */
 export function openAndRewrite(asarPath, spec, base) {
   const asar = openAsar(asarPath)
   const loc = locateDefaultsModule(asar, spec)

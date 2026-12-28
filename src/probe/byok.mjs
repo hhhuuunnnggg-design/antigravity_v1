@@ -1,12 +1,9 @@
-// BYOK 侦测（只读、软信号）
+// Phát hiện chế độ BYOK (Bring Your Own Key - chỉ đọc, tín hiệu thông tin).
 //
-// 2.38.0 起宿主自带 BYOK（Settings > Models > API Keys），本地对话与 commit message
-// 直接走公开 Gemini Developer API，**不经过 cloud_code_endpoint** —— 也就是说开了 BYOK，
-// asar 改道 / 出站整形 / exe 判官补丁全都不在这条链路上。而且它零自动回退：
-// key 一限额就整体失败，用户很容易归因为"装了装甲才不稳"。
-//
-// 这里只做"看见就说"，不判红：开 BYOK 是正当选择，只是要知道代价。
-// 探不到不等于没开（key 存在操作系统凭据库里时，本地文件里可能一个字都没有）。
+// Từ Antigravity 2.38.0 trở đi, người dùng có thể tự nhập API Key (Settings > Models > API Keys).
+// Khi bật BYOK, hội thoại cục bộ gọi thẳng tới Gemini Developer API công khai và KHÔNG đi qua `cloud_code_endpoint`,
+// nghĩa là các lớp L3 (asar divert) / L4 (outbound) / L5 (binary) sẽ không can thiệp vào luồng này.
+// Module này chỉ phát hiện và thông báo rõ để người dùng biết, không đánh dấu lỗi đỏ.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -20,7 +17,11 @@ function hasToken(file) {
   } catch { return false }
 }
 
-/** 返回 { detected, hits: [文件…] }；未命中就是未命中，不猜 */
+/**
+ * Quét thư mục dữ liệu người dùng của Antigravity để tìm dấu hiệu cấu hình BYOK.
+ * @param {string|null} userDataDir - Đường dẫn thư mục User Data của Antigravity
+ * @returns {{ detected: boolean, hits: string[] }}
+ */
 export function detectByok(userDataDir) {
   const hits = []
   if (!userDataDir) return { detected: false, hits }
@@ -32,11 +33,12 @@ export function detectByok(userDataDir) {
       if (!/\.(log|ldb)$/.test(n)) continue
       if (hasToken(join(ldb, n))) hits.push('Local Storage/leveldb/' + n)
     }
-  } catch { /* 没有这个目录就算了 */ }
+  } catch { /* Bỏ qua nếu thư mục leveldb không tồn tại */ }
   return { detected: hits.length > 0, hits }
 }
 
+/** Trả về ghi chú giải thích tác động khi phát hiện BYOK đang bật */
 export function byokNote(r) {
   if (!r?.detected) return ''
-  return 'BYOK 已启用：本地对话走公开 Gemini Developer API，不经过本机改道（L3/L4/L5 不接管）；只想用套餐就删掉 key'
+  return 'BYOK đang bật: hội thoại cục bộ đi thẳng tới Gemini Developer API công khai, không qua proxy cục bộ (L3/L4/L5 không tiếp quản); nếu muốn dùng qua gói tài khoản hãy xóa API key'
 }

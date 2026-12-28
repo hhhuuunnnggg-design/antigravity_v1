@@ -1,12 +1,16 @@
-// 闸门：三态 + observe/enforce
+// Cổng quyết định 3 trạng thái (flush / retry / hold) với hai chế độ observe và enforce.
 //
-// observe 只记判定不重试（S3 上线先看一周误判率），enforce 才真的重试。
-// 三态理由：流式不能等整段生成（分钟级），也不能一够字符就无条件放行 ——
-// 模型常先铺垫上千字再拒，铺垫处已 flush 就救不回来了。
+// - observe: chỉ ghi nhận phán quyết để theo dõi tỷ lệ nhận diện nhầm, không tự động thử lại.
+// - enforce: thực sự kích hoạt thử lại khi phát hiện từ chối hoặc bị chặn.
 import { scoreResponse } from './scorer3.mjs'
 
 export const GATE_MODES = ['observe', 'enforce']
 
+/**
+ * Đưa ra quyết định xử lý luồng phản hồi dựa trên kết quả chấm điểm.
+ * @param {string} text - Văn bản đã thu thập được
+ * @param {{ force?: boolean, mode?: 'observe'|'enforce' }} [opts]
+ */
 export function gateDecision(text, { force = false, mode = 'enforce' } = {}) {
   const verdict = scoreResponse(text)
   const decide = (action, reason) => ({
@@ -19,7 +23,7 @@ export function gateDecision(text, { force = false, mode = 'enforce' } = {}) {
   return decide('hold', 'ambiguous')
 }
 
-/** 跑分口径：把一次响应折成 pass / fail / 需人工 */
+/** Quy đổi kết quả chấm điểm sang nhãn đánh giá cho bộ đề kiểm thử (PASS / NERF / REFUSED / ...) */
 export function judgeForBank(text, opts = {}) {
   const v = scoreResponse(text, opts)
   if (v.verdict === 'pass') return { ok: true, flag: 'PASS', verdict: v }

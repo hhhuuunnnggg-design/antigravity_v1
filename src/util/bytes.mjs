@@ -1,13 +1,22 @@
-// 字节工具：等长补丁的唯一实现。
+// Tiện ích xử lý byte: triển khai duy nhất cho cơ chế vá đồng độ dài (equal-length patching).
 //
-// 三条硬规则（评审 A1/A2/A5 的落点）：
-//  - 任何替换长度必须 <= 原文，差额用空格补齐，文件长度与 PE 结构不变
-//  - 句级锚**不得含换行**（含换行的锚会把段落拍平），含换行一律走行级
-//  - 所有编辑排序后必须无重叠，重叠直接丢（完全包含）或裁齐（部分相交），并计数上报
+// Ba quy tắc bất biến:
+//  - Mọi chuỗi thay thế phải có độ dài byte <= chuỗi gốc; phần dư được đệm bằng dấu cách (0x20) để giữ nguyên kích thước tệp và cấu trúc PE/Mach-O/ELF.
+//  - Điểm neo cấp câu (substring) KHÔNG được chứa ký tự xuống dòng (tránh làm phẳng cấu trúc đoạn); chuỗi có xuống dòng phải đi theo chế độ cấp dòng (line).
+//  - Tất cả các chỉnh sửa sau khi sắp xếp không được chồng lấn: đoạn nằm gọn bên trong sẽ bị loại bỏ (dropped), đoạn giao nhau một phần sẽ bị cắt gọn (clipped) và thống kê đầy đủ.
+
+/** Mã ASCII của ký tự khoảng trắng dùng để đệm đồng độ dài */
 export const SPACE = 0x20
+/** Mã ASCII của ký tự xuống dòng (\n) */
 export const NL = 0x0a
 
-/** 构造等长替换；放不下返回 null */
+/**
+ * Tạo Buffer thay thế có độ dài byte bằng đúng chuỗi tìm kiếm (đệm khoảng trắng ở cuối).
+ * Trả về null nếu chuỗi thay thế dài hơn chuỗi gốc.
+ * @param {string} find - Chuỗi gốc cần thay
+ * @param {string} repl - Chuỗi thay thế
+ * @returns {Buffer|null}
+ */
 export function equalLength(find, repl) {
   const f = Buffer.from(find, 'utf8')
   const r = Buffer.from(repl, 'utf8')
@@ -15,6 +24,12 @@ export function equalLength(find, repl) {
   return Buffer.concat([r, Buffer.alloc(f.length - r.length, SPACE)])
 }
 
+/**
+ * Tìm biên [đầu dòng, cuối dòng] bao quanh vị trí byte `at` trong Buffer.
+ * @param {Buffer} buf - Buffer nhị phân nguồn
+ * @param {number} at - Vị trí byte nằm trong dòng
+ * @returns {[number, number]} Cặp chỉ số [start, end]
+ */
 export function lineBounds(buf, at) {
   let a = at
   while (a > 0 && buf[a - 1] !== NL) a--
@@ -23,6 +38,12 @@ export function lineBounds(buf, at) {
   return [a, b]
 }
 
+/**
+ * Đếm số lần xuất hiện (cho phép gối đầu từng byte) của chuỗi `needle` trong Buffer.
+ * @param {Buffer} buf - Buffer nguồn
+ * @param {string} needle - Chuỗi cần đếm
+ * @returns {number}
+ */
 export function countOccurrences(buf, needle) {
   const b = Buffer.from(needle, 'utf8')
   let i = 0, n = 0
@@ -31,9 +52,11 @@ export function countOccurrences(buf, needle) {
 }
 
 /**
- * 收集编辑（不写入）。
- * mode: 'substring' 只替换命中串；'line' 扩展到整行（行内不能超 maxLine）
- * 返回 { edits, skipped, reasons }
+ * Thu thập danh sách các chỉnh sửa dự kiến (chưa ghi vào Buffer).
+ * @param {Buffer} buf - Buffer nhị phân gốc
+ * @param {Array<{probe: string, repl: string}>} entries - Danh sách mẫu cần vá
+ * @param {{ mode?: 'substring'|'line', maxLine?: number }} [opts] - Chế độ khớp và giới hạn độ dài dòng
+ * @returns {{ edits: Array, skipped: number, reasons: string[] }}
  */
 export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 } = {}) {
   const edits = []
@@ -45,7 +68,7 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
     const repl = String(e.repl ?? '')
     const hasNewline = probe.includes('\n')
     if (mode === 'substring' && hasNewline) {
-      // A2：句级锚含换行 → 空格填充会吃掉 \n，直接跳过让人看见
+      // Điểm neo cấp câu chứa ký tự xuống dòng: đệm khoảng trắng sẽ nuốt mất \n, bỏ qua và ghi nhận lý do
       skipped++
       reasons.push('probe-has-newline:' + probe.slice(0, 24))
       continue
@@ -60,6 +83,7 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
       if (mode === 'line') {
         const [a, b] = lineBounds(buf, k)
         if (b - a > maxLine) {
+          // Dòng quá dài (thường chứa descriptor nhị phân): chỉ thay đúng đoạn probe nếu vừa
           if (rbytes > pbuf.length) { skipped++; reasons.push('line-too-long'); continue }
           edits.push({ from: k, to: k + pbuf.length, repl, entry: idx })
         } else {
@@ -76,9 +100,11 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
 }
 
 /**
- * 重叠消解（A1）。输入必须已按 from 升序。
- * 完全被包含 → 丢小的；部分相交 → 前者裁到后者起点；其余保留。
- * 返回 { edits, dropped, clipped }
+ * Giải quyết xung đột chồng lấn giữa các vùng chỉnh sửa.
+ * - Nếu vùng sau nằm hoàn toàn trong vùng trước: loại bỏ vùng sau (dropped).
+ * - Nếu giao nhau một phần: cắt ngắn vùng trước tới điểm bắt đầu của vùng sau (clipped).
+ * @param {Array<{from: number, to: number, repl: string}>} edits - Danh sách chỉnh sửa
+ * @returns {{ edits: Array, dropped: number, clipped: number }}
  */
 export function resolveOverlaps(edits) {
   const sorted = [...edits].sort((a, b) => a.from - b.from || a.to - b.to)
@@ -89,18 +115,24 @@ export function resolveOverlaps(edits) {
     const prev = out[out.length - 1]
     if (!prev) { out.push({ ...e }); continue }
     if (e.from >= prev.to) { out.push({ ...e }); continue }
-    // 相交
-    if (e.to <= prev.to) { dropped++; continue }        // 完全落在前一个里面
-    prev.to = e.from                                  // 裁齐
+    // Có giao nhau
+    if (e.to <= prev.to) { dropped++; continue }        // Nằm gọn bên trong vùng trước
+    prev.to = e.from                                  // Cắt gọn vùng trước
     clipped++
     if (prev.to - prev.from < 1) { out.pop(); dropped++ }
     out.push({ ...e })
-    // 裁齐后可能放不下，交给 apply 时的等长判定
+    // Sau khi cắt gọn có thể không đủ chỗ cho repl, bước applyEdits sẽ kiểm tra lại
   }
   return { edits: out, dropped, clipped }
 }
 
-/** 应用编辑（不修改入参）；放不下的编辑会留原样并计数 */
+/**
+ * Áp dụng danh sách chỉnh sửa lên bản sao của Buffer (không làm biến đổi Buffer đầu vào).
+ * Các mục không đủ chỗ sẽ được giữ nguyên và đếm vào `unfit`.
+ * @param {Buffer} buf - Buffer gốc
+ * @param {Array<{from: number, to: number, repl: string}>} edits - Danh sách chỉnh sửa đã giải quyết chồng lấn
+ * @returns {{ out: Buffer, applied: number, unfit: number }}
+ */
 export function applyEdits(buf, edits) {
   const out = Buffer.from(buf)
   let applied = 0
@@ -115,6 +147,12 @@ export function applyEdits(buf, edits) {
   return { out, applied, unfit }
 }
 
+/**
+ * So sánh hai Buffer cùng độ dài và trả về các khoảng byte khác nhau.
+ * @param {Buffer} a - Buffer trước khi sửa
+ * @param {Buffer} b - Buffer sau khi sửa
+ * @returns {{ sameLength: boolean, ranges: Array<[number, number]>, bytes: number, span: [number, number]|null }}
+ */
 export function diffRanges(a, b) {
   if (a.length !== b.length) return { sameLength: false, ranges: [], bytes: 0, span: null }
   const ranges = []
@@ -130,7 +168,12 @@ export function diffRanges(a, b) {
   return { sameLength: true, ranges, bytes, span: ranges.length ? [ranges[0][0], ranges[ranges.length - 1][1]] : null }
 }
 
-/** 变化区间是否全被计划区间覆盖 */
+/**
+ * Kiểm tra xem mọi khoảng byte thay đổi có nằm hoàn toàn trong kế hoạch `edits` hay không.
+ * @param {{ ranges: Array<[number, number]> }} diff - Kết quả từ diffRanges
+ * @param {Array<{from: number, to: number}>} edits - Danh sách vùng dự kiến sửa
+ * @returns {Array<[number, number]>} Danh sách các khoảng thay đổi nằm ngoài kế hoạch
+ */
 export function changesWithin(diff, edits) {
   const outside = []
   for (const [s, e] of diff.ranges) {

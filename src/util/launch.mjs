@@ -1,21 +1,33 @@
-// 启动宿主：必须经 WMI Create。
-// 坑：从本会话（每条命令一个短命 pwsh）用 Start-Process 起的 GUI 子进程，
-// 会随控制台作业结束被杀掉，表现为「应用静默退出、main.log 不写」。
-// macOS 没有这个坑：`open -a <bundle> --args ...` 经 launchd 拉起，进程与终端脱钩。
+// Khởi chạy và quản lý tiến trình ứng dụng host (Antigravity).
+// Lưu ý trên Windows: phải khởi chạy qua WMI (Win32_Process Create) để tiến trình GUI tách khỏi job object của shell ngắn hạn;
+// nếu dùng Start-Process trực tiếp trong phiên shell tạm, tiến trình con sẽ bị đóng theo khi shell kết thúc.
+// Trên macOS dùng `open -a <bundle> --args ...` qua launchd nên tự động tách khỏi terminal.
 import { execFileSync, spawn } from 'node:child_process'
 import { IS_MAC, IS_LINUX, shortName } from './platform.mjs'
 import { parseTasklistCsv } from '../probe/alive.mjs'
 
-/** 组装 Win32_Process Create 的 PowerShell 单引号字面量，防止路径含单引号导致语法报错 */
+/**
+ * Tạo câu lệnh PowerShell gọi Win32_Process Create với chuỗi nháy đơn được escape an toàn
+ * (tránh lỗi cú pháp khi đường dẫn chứa dấu nháy đơn như O'Brien).
+ * @param {string} exePath - Đường dẫn tệp thực thi
+ * @param {string[]} [extraArgs] - Tham số dòng lệnh bổ sung
+ * @returns {string}
+ */
 export function buildPsLaunchCommand(exePath, extraArgs = []) {
   const line = ['"' + exePath + '"', ...extraArgs].join(' ')
   const escaped = line.replace(/'/g, "''")
   return `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${escaped}' }; if ($r.ReturnValue -eq 0) { $r.ProcessId }`
 }
 
+/**
+ * Khởi chạy ứng dụng Antigravity theo từng nền tảng và trả về PID nếu lấy được.
+ * @param {string} exePath - Đường dẫn .exe / .app / binary Linux
+ * @param {string[]} [extraArgs] - Tham số truyền thêm (ví dụ --remote-debugging-port=9222)
+ * @returns {{ pid: number|null }}
+ */
 export function launchApp(exePath, extraArgs = []) {
   if (IS_MAC) {
-    // exePath 可能是 .app bundle，也可能传到 Contents/MacOS/Antigravity，统一收敛到 bundle
+    // exePath có thể là .app bundle hoặc đường dẫn sâu tới Contents/MacOS/Antigravity -> chuẩn hóa về .app
     const i = exePath.indexOf('.app/')
     const bundle = i >= 0 ? exePath.slice(0, i + 4) : exePath
     execFileSync('open', ['-a', bundle, '--args', ...extraArgs], { encoding: 'utf8', timeout: 30000 })
@@ -33,6 +45,11 @@ export function launchApp(exePath, extraArgs = []) {
   return { pid: Number(out) || null }
 }
 
+/**
+ * Kiểm tra tiến trình có đang chạy hay không.
+ * @param {string} [name] - Tên tiến trình (mặc định Antigravity.exe)
+ * @returns {boolean}
+ */
 export function isRunning(name = 'Antigravity.exe') {
   if (IS_MAC || IS_LINUX) {
     try {
@@ -46,6 +63,10 @@ export function isRunning(name = 'Antigravity.exe') {
   } catch { return false }
 }
 
+/**
+ * Buộc dừng các tiến trình liên quan đến Antigravity.
+ * @param {string[]} [names] - Danh sách tên tiến trình cần dừng
+ */
 export function killApp(names = ['Antigravity.exe', 'language_server.exe']) {
   for (const n of names) {
     if (IS_MAC || IS_LINUX) {

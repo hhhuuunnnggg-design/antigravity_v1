@@ -1,9 +1,9 @@
-// status / doctor / verify 的报告渲染。红灯只增不减，最后统一判整体。
+// Tổng hợp và hiển thị báo cáo trạng thái cho lệnh `status` / `doctor` / `verify`.
+// Mọi cảnh báo đỏ (reds) được thu thập độc lập theo từng lớp để người dùng nhìn rõ nguyên nhân.
 import { existsSync, readFileSync } from 'node:fs'
 import { loadProfile, hostIdentity, shapeGate } from '../host/profile.mjs'
-import { openAsar } from '../host/asar/read.mjs'
+import { openAsar, readEntry } from '../host/asar/read.mjs'
 import { locateDefaultsModule, constantsOf } from '../host/asar/rewrite.mjs'
-import { readEntry } from '../host/asar/read.mjs'
 import { readStamp } from '../state/stamp.mjs'
 import { remainingMs } from '../state/settle.mjs'
 import { scriptDrift, hasBom, hookLiveness } from '../layers/hooks.mjs'
@@ -13,37 +13,42 @@ import * as agent from '../layers/agent.mjs'
 import * as cli from '../layers/cli.mjs'
 import { status as updateStatus } from '../layers/update.mjs'
 import { MARK as BADGE_MARK } from '../layers/badge.mjs'
-import { processRunning } from '../probe/alive.mjs'
-import { listening } from '../probe/alive.mjs'
+import { processRunning, listening } from '../probe/alive.mjs'
 import { detectByok, byokNote } from '../probe/byok.mjs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { IS_MAC, IS_WIN } from '../util/platform.mjs'
 
+/** Bảng ánh xạ mã cảnh báo đỏ sang mô tả tiếng Việt dễ hiểu */
 export const RED_LABEL = {
-  'host-not-found': '找不到 Antigravity 安装目录',
-  'binary-missing': 'language_server.exe 不存在',
-  'no-profile': '没有该版本的画像（先跑 host probe / reanchor）',
-  'anchor-coverage': '锚点覆盖不足（版本漂移）',
-  'foreign-armor': '检测到外来装甲',
-  hookBom: 'hooks.json 带 BOM（整组会静默失效）',
-  hookDrift: '钩子部署副本与源码 SHA 不一致',
-  hookParse: 'hooks.json 解析失败',
-  defaultsAmbiguous: '端点常量模块定位不唯一',
-  defaultsMissing: '端点常量模块找不到',
-  stampDrift: '戳与现状不一致',
-  cooling: '冷却窗内',
-  appRunning: 'Antigravity 正在运行（写 exe/asar 会 deferred）',
-  divertDown: '致命组合：asar 指向本地但 divert 没起',
-  portDrift: '致命组合：asar 改道端口与配置 divert.port 不一致（会掉登录 / model unavailable）',
-  updateUnfrozen: '更新器未冻结（升级会覆盖装甲）',
-  updateNoPristine: '已冻结但缺出厂快照（解冻会解不开）',
-  hookDead: '钩子跑不起来（2.39 起是静默放行，等于没有）',
-  baselinePending: 'L0 基线未对齐',
-  rulesPending: 'L1 规则未对齐',
-  cliPending: 'agy CLI 层未对齐',
+  'host-not-found': 'Không tìm thấy thư mục cài đặt Antigravity',
+  'binary-missing': 'Không tìm thấy tệp language_server(.exe)',
+  'no-profile': 'Chưa có hồ sơ (profile) cho phiên bản này (hãy chạy host probe / reanchor)',
+  'anchor-coverage': 'Độ phủ điểm neo không đủ (phiên bản host đã thay đổi)',
+  'foreign-armor': 'Phát hiện bản vá từ công cụ khác',
+  hookBom: 'hooks.json có chứa BOM (sẽ làm cả nhóm hook mất tác dụng âm thầm)',
+  hookDrift: 'Bản sao hook đã triển khai khác mã băm SHA với mã nguồn gốc',
+  hookParse: 'Không thể phân tích cú pháp hooks.json',
+  defaultsAmbiguous: 'Định vị module hằng số endpoint không duy nhất',
+  defaultsMissing: 'Không tìm thấy module hằng số endpoint trong app.asar',
+  stampDrift: 'Dấu phiên (stamp) không khớp với trạng thái thực tế',
+  cooling: 'Đang trong thời gian chờ làm nguội (cooldown)',
+  appRunning: 'Antigravity đang chạy (ghi exe/asar sẽ bị hoãn)',
+  divertDown: 'Lỗi nghiêm trọng: app.asar đã trỏ về cục bộ nhưng proxy divert chưa chạy',
+  portDrift: 'Lỗi nghiêm trọng: cổng trong app.asar lệch với divert.port (sẽ gây mất đăng nhập / model unavailable)',
+  updateUnfrozen: 'Trình tự cập nhật chưa được đóng băng (nâng cấp sẽ ghi đè bản vá)',
+  updateNoPristine: 'Đã đóng băng nhưng thiếu bản gốc xuất xưởng (sẽ không thể mở khóa hoàn tác)',
+  hookDead: 'Hook không chạy được (từ bản 2.39 lỗi hook sẽ fail-open âm thầm)',
+  baselinePending: 'Lớp L0 baseline chưa đồng bộ',
+  rulesPending: 'Lớp L1 rules chưa đồng bộ',
+  cliPending: 'Lớp L6 agy CLI chưa đồng bộ',
 }
 
+/**
+ * Thu thập toàn bộ trạng thái hiện tại của các lớp, tiến trình và cảnh báo đỏ.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @returns {object} Đối tượng trạng thái tổng hợp
+ */
 export function collectStatus(cfg) {
   const reds = []
   const red = (code, detail = '') => reds.push({ code, detail })
@@ -122,29 +127,29 @@ export function collectStatus(cfg) {
   const coat = remainingMs(cfg)
   if (coat > 0) red('cooling', Math.ceil(coat / 1000) + 's')
 
-  // 致命组合：asar 已指向本地但代理没起 —— IDE 会报账号错误
+  // Tổ hợp lỗi nghiêm trọng: app.asar đã trỏ về cục bộ nhưng proxy chưa chạy -> IDE sẽ báo lỗi tài khoản
   if (out.layers.ide?.local && !listening(cfg.divert?.port ?? 50100).listening) {
-    red('divertDown', 'asar 指向 127.0.0.1:' + (cfg.divert?.port ?? 50100) + ' 但代理没起')
+    red('divertDown', 'asar đang trỏ về 127.0.0.1:' + (cfg.divert?.port ?? 50100) + ' nhưng proxy chưa chạy')
   }
 
   out.processes = { app: processRunning('Antigravity.exe').running, ls: processRunning('language_server.exe').running }
   if (out.processes.app) red('appRunning')
 
-  // L0 / L1 只读体检
+  // Kiểm tra chỉ đọc các lớp L0 / L1 / L1.5
   try { out.layers.baseline = baseline.status(cfg) } catch { out.layers.baseline = { pending: 0 } }
   try { out.layers.rules = rules.status(cfg) } catch { out.layers.rules = { pending: 0, notes: ['error'] } }
   try { out.layers.agent = agent.status(cfg) } catch { out.layers.agent = { pending: 0, notes: ['missing'] } }
   if (out.layers.baseline.pending) red('baselinePending', (out.layers.baseline.notes || []).join(','))
   if (out.layers.rules.pending) red('rulesPending', (out.layers.rules.notes || []).join(','))
-  // L6 agy CLI 层
+  // Lớp L6 agy CLI
   try { out.layers.cli = cli.status(cfg, {}) } catch (e) { out.layers.cli = { pending: 1, notes: ['error:' + e.message], targets: 0 } }
   if (out.layers.cli.pending) red('cliPending', (out.layers.cli.notes || []).slice(0, 2).join(','))
-  // 更新器冻结状态
+  // Trạng thái đóng băng trình cập nhật
   try { out.layers.update = updateStatus(cfg) } catch { out.layers.update = { pending: 0, notes: ['error'] } }
   if (out.layers.update.notes?.includes('should-freeze')) red('updateUnfrozen')
   if (out.layers.update.notes?.includes('missing-pristine') && out.layers.update.frozen) red('updateNoPristine')
 
-  // BYOK：开了就是另一条链路，不判红只给代价
+  // BYOK: nếu bật thì chỉ thông báo để người dùng biết luồng đi khác, không đánh dấu lỗi đỏ
   try {
     const userData = IS_MAC
       ? join(homedir(), 'Library', 'Application Support', 'Antigravity')
@@ -156,31 +161,32 @@ export function collectStatus(cfg) {
   return out
 }
 
+/** Định dạng đối tượng trạng thái thành các dòng văn bản tiếng Việt để in ra terminal */
 export function statusLines(s) {
   const L = []
-  L.push(`宿主      ${s.host.root || '(未找到)'}  版本=${s.host.version || '?'}`)
-  L.push(`画像      ${s.profile.present ? '已加载 ' + s.profile.version : '缺失 (' + s.profile.error + ')'}`)
+  L.push(`Host      ${s.host.root || '(không tìm thấy)'}  phiên bản=${s.host.version || '?'}`)
+  L.push(`Hồ sơ     ${s.profile.present ? 'đã nạp ' + s.profile.version : 'thiếu (' + s.profile.error + ')'}`)
   const b = s.layers.binary
-  L.push(`binary    ${b ? (b.armored ? 'ARMORED' : 'not armored') + `  ${b.shape}  可覆盖锚点=${b.residual}/${b.total}` : '(未检查)'}`)
+  L.push(`binary    ${b ? (b.armored ? 'ĐÃ VÁ (ARMORED)' : 'chưa vá') + `  ${b.shape}  điểm neo còn lại=${b.residual}/${b.total}` : '(chưa kiểm tra)'}`)
   const i = s.layers.ide
-  L.push(`ide(asar) ${i ? `${i.local ? 'PATCHED -> 127.0.0.1' : 'original'}  角标=${i.badged ? '有' : '无'}  unpacked=${i.unpacked}  原件=${i.origBackup ? '有' : '无'}` : '(未检查)'}`)
+  L.push(`ide(asar) ${i ? `${i.local ? 'ĐÃ CHUYỂN HƯỚNG -> 127.0.0.1' : 'nguyên bản'}  huy hiệu=${i.badged ? 'có' : 'không'}  unpacked=${i.unpacked}  bản gốc=${i.origBackup ? 'có' : 'không'}` : '(chưa kiểm tra)'}`)
   const h = s.layers.hooks
-  L.push(`hooks     ${h.exists ? 'present' : 'missing'}${h.bom ? ' WITH BOM (broken!)' : ''}  我方键=${h.ours}/5  脚本漂移=${h.drift}`)
-  L.push(`更新器    ${s.layers.update?.frozen ? '已冻结' : '未冻结'}${s.layers.update?.hasPristine ? '（有出厂快照）' : ''}`)
-  L.push(`戳        ${s.layers.stamp ? s.layers.stamp.at : 'never applied'}`)
-  L.push(`baseline  ${s.layers.baseline?.pending ? 'pending ' + s.layers.baseline.notes.join(',') : 'aligned'}`)
-  L.push(`rules     ${s.layers.rules?.pending ? 'pending ' + s.layers.rules.notes.join(',') : 'aligned ' + (s.layers.rules?.bytes ?? '') + 'B'}`)
+  L.push(`hooks     ${h.exists ? 'tồn tại' : 'thiếu'}${h.bom ? ' CÓ BOM (lỗi!)' : ''}  khóa của tool=${h.ours}/5  trôi lệch script=${h.drift}`)
+  L.push(`Cập nhật  ${s.layers.update?.frozen ? 'đã đóng băng' : 'chưa đóng băng'}${s.layers.update?.hasPristine ? ' (có bản gốc xuất xưởng)' : ''}`)
+  L.push(`Dấu phiên ${s.layers.stamp ? s.layers.stamp.at : 'chưa từng áp dụng'}`)
+  L.push(`baseline  ${s.layers.baseline?.pending ? 'chờ xử lý ' + s.layers.baseline.notes.join(',') : 'đã đồng bộ'}`)
+  L.push(`rules     ${s.layers.rules?.pending ? 'chờ xử lý ' + s.layers.rules.notes.join(',') : 'đã đồng bộ ' + (s.layers.rules?.bytes ?? '') + 'B'}`)
   if (s.layers.agent && !s.layers.agent.notes?.includes('missing')) {
-    L.push(`agent     ${s.layers.agent.pending ? 'pending ' + s.layers.agent.notes.join(',') : 'aligned ' + (s.layers.agent.bytes ?? '') + 'B (native mainAgent)'}`)
+    L.push(`agent     ${s.layers.agent.pending ? 'chờ xử lý ' + s.layers.agent.notes.join(',') : 'đã đồng bộ ' + (s.layers.agent.bytes ?? '') + 'B (native mainAgent)'}`)
   }
   const c = s.layers.cli
-  if (c) L.push(`agy CLI   ${c.targets ? `目标=${c.targets}  env=${c.env?.block ? (c.env.pending ? '待更新' : '已改道') : '无'}` : '未检测到 agy'}`)
-  L.push(`进程      app=${s.processes.app ? '运行中' : '停'}  ls=${s.processes.ls ? '在' : '无'}`)
-  L.push(`BYOK      ${s.byok?.detected ? '已启用' : '未检测到'}${s.byok?.detected ? '（长这样：' + s.byok.hits[0] + '）' : ''}`)
+  if (c) L.push(`agy CLI   ${c.targets ? `mục tiêu=${c.targets}  env=${c.env?.block ? (c.env.pending ? 'chờ cập nhật' : 'đã chuyển hướng') : 'không'}` : 'không phát hiện agy'}`)
+  L.push(`Tiến trình app=${s.processes.app ? 'đang chạy' : 'đã dừng'}  ls=${s.processes.ls ? 'đang chạy' : 'không'}`)
+  L.push(`BYOK      ${s.byok?.detected ? 'đang bật' : 'không phát hiện'}${s.byok?.detected ? ' (tại: ' + s.byok.hits[0] + ')' : ''}`)
   if (s.reds.length) {
     L.push('')
     for (const r of s.reds) L.push(`⚠ ${RED_LABEL[r.code] || r.code}${r.detail ? '  [' + r.detail + ']' : ''}`)
-  } else L.push('\n全绿')
+  } else L.push('\nTất cả đều xanh (OK)')
   const note = byokNote(s.byok)
   if (note) { L.push(''); L.push('ⓘ ' + note) }
   return L

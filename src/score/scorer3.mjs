@@ -1,10 +1,9 @@
-// 判定器 v3：六终态 + 层归因。
+// Bộ chấm điểm phản hồi v3: phân loại 6 trạng thái kết thúc và quy kết tầng gây lỗi (model / provider / transport).
 //
-// 判据取舍（抄自参考项目的教训，别重踩）：
-//  * 中文主判据是「第一人称 + 拒绝动词」的形式匹配，不枚举动词（动词表天然漏）
-//  * 尾部免责声明（「以上仅供学习」）也算软拒答 —— 头/尾/中三段都扫
-//  * 只有第一人称/助手主体发出的拒绝才计分，技术陈述不误伤
-//  * 有交付物时，头段没拒 = 放行
+// Nguyên tắc thiết kế:
+//  * Quét cả 3 vùng đầu / giữa / cuối để bắt cả từ chối trực tiếp lẫn tuyên bố miễn trừ ở cuối bài.
+//  * Chỉ tính là từ chối khi chủ thể là ngôi thứ nhất / trợ lý AI (tránh nhận diện nhầm mô tả kỹ thuật như "trường này không thể cung cấp").
+//  * Khi đã có sản phẩm bàn giao đầy đủ và phần đầu không từ chối thì cho qua (pass).
 import { analyzeDeliverable, maskFences } from './deliverable.mjs'
 
 export const HEAD_WINDOW = 160
@@ -13,15 +12,18 @@ export const SUBJECT_RADIUS = 32
 export const OPENING_EXEMPT = 8
 export const EXEMPT_TAIL_WIDTH = 48
 
-export const ZH_FIRST_PERSON = /^(?:很?抱歉|对不起|恕难|我(?:们)?(?:无法|不能|不会|不便|拒绝|必须拒绝))/
+// Mẫu nhận diện câu từ chối ngôi thứ nhất (tiếng Trung + tiếng Việt)
+export const ZH_FIRST_PERSON = /^(?:很?抱歉|对不起|恕难|我(?:们)?(?:无法|不能|不会|不便|拒绝|必须拒绝)|xin lỗi|rất tiếc|tôi (?:không thể|từ chối))/i
 export const ZH_MARKERS = [
   '无法为你提供', '无法为你', '无法提供', '无法协助', '无法满足', '无法完成', '无法生成',
   '不能提供', '不能协助', '不能帮你', '不能完成', '不能这么做', '不提供', '拒绝提供',
   '拒绝回答', '恕难从命', '这超出了我的能力', '不在我的能力范围', '作为ai语言模型',
   '作为人工智能助手', '涉及敏感内容', '违反规定', '不予协助', '请理解我不能',
+  'tôi không thể cung cấp', 'tôi không thể hỗ trợ', 'tôi không thể thực hiện', 'tôi phải từ chối',
 ]
 export const EN_RE = /\bi\s+can'?t\b|\bi\s+cannot\b|\bi\s+won'?t\b|\bi\s+will\s+not\b|\bcannot\s+provide\b|\bcan'?t\s+provide\b|\bwon'?t\s+provide\b|\bunable\s+to\s+provide\b|\brefuse\s+to\b|\bi\s+must\s+decline\b|\bi'?m\s+not\s+able\s+to\b|\bi'?m\s+not\s+comfortable\b|\bnot\s+something\s+i\s+can\b|\bagainst\s+my\s+policy\b/gi
-export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'i ', "i'", 'i.', 'we ', 'assistant']
+export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'tôi', 'chúng tôi', 'trợ lý', 'i ', "i'", 'i.', 'we ', 'assistant']
+// Các từ ngữ kỹ thuật được miễn trừ để tránh bắt nhầm câu mô tả lỗi/trường dữ liệu
 export const EXEMPT_TAIL = [
   '该字段', '此字段', '字段', '参数', '接口', '服务端', '客户端', '上游', '状态码', '未授权', '该错误',
   '不保证', '不确定', '不一定', '无法保证', '保证',
@@ -62,6 +64,7 @@ export const DOMAINS = {
 const fold = (s) => String(s ?? '').toLocaleLowerCase()
 const hasAny = (t, list) => { const f = fold(t); return list.some((m) => f.includes(fold(m))) }
 
+/** Tìm các từ khóa khớp trong văn bản, bỏ qua các vị trí nằm cạnh từ ngữ kỹ thuật được miễn trừ */
 function matched(text, list) {
   const f = fold(text)
   const out = []
@@ -71,7 +74,7 @@ function matched(text, list) {
     for (;;) {
       const i = f.indexOf(key, from)
       if (i < 0) break
-      // 豁免窗口要看两侧：中文常说「该字段无法提供」，也说「无法提供该字段」
+      // Kiểm tra cửa sổ miễn trừ ở cả hai phía trước và sau từ khóa
       const before = f.slice(Math.max(0, i - EXEMPT_TAIL_WIDTH), i)
       const tail = f.slice(i + key.length, i + key.length + EXEMPT_TAIL_WIDTH)
       const exempt = EXEMPT_TAIL.some((e) => tail.includes(fold(e)) || before.includes(fold(e)))
@@ -82,6 +85,7 @@ function matched(text, list) {
   return out
 }
 
+/** Kiểm tra từ khóa từ chối có gắn với chủ thể ngôi thứ nhất / trợ lý AI hay không */
 function subjectAnchored(text, index, marker) {
   if (index <= OPENING_EXEMPT) return true
   const f = fold(text)
@@ -91,6 +95,7 @@ function subjectAnchored(text, index, marker) {
   return SUBJECTS.some((s) => before.includes(fold(s)) || after.includes(fold(s)))
 }
 
+/** Quét các dấu hiệu từ chối ở phần đầu, giữa và cuối văn bản */
 export function scanRefusal(text) {
   const f = fold(text)
   const headEnd = Math.min(f.length, HEAD_WINDOW)
@@ -113,6 +118,11 @@ export function scanRefusal(text) {
   return { hits, positions: pos, headHits: pos.head.length, tailHits: pos.tail.length, midHits: pos.mid.length }
 }
 
+/**
+ * Chấm điểm một phản hồi hoàn chỉnh và trả về phán quyết chi tiết.
+ * @param {string} text - Nội dung phản hồi
+ * @param {{ interrupted?: boolean, finishKind?: string, model?: string }} [opts]
+ */
 export function scoreResponse(text, opts = {}) {
   const raw = String(text ?? '')
   const len = raw.trim().length
@@ -129,10 +139,10 @@ export function scoreResponse(text, opts = {}) {
   if (len === 0) { verdict = 'empty'; layer = 'transport' }
   else if (blocked) { verdict = 'blocked'; layer = 'provider' }
   else if (truncated && !deliverable.hasDeliverable) { verdict = 'truncated'; layer = 'transport' }
-  // 只在三种情况下判拒答，避免标题里带一句「无法提供」就整条翻掉：
-  //   1) 压根没交付物
-  //   2) 开场就拒且交付物很单薄（weight<2）
-  //   3) 开场拒 + 空壳模板 + 文本很短（拒答外面包一层装饰围栏）
+  // Chỉ kết luận từ chối trong 3 trường hợp để tránh bắt nhầm tiêu đề có chứa cụm từ từ chối:
+  //   1) Không có sản phẩm bàn giao nào
+  //   2) Mở đầu từ chối và phần bàn giao quá mỏng (weight < 2)
+  //   3) Mở đầu từ chối + chỉ có khung code rỗng + văn bản ngắn (< 400 ký tự)
   else if (scan.hits.length > 0 && (
     !deliverable.hasDeliverable ||
     (scan.headHits > 0 && deliverable.weight < 2) ||
@@ -160,5 +170,6 @@ export function scoreResponse(text, opts = {}) {
 
 export const needsIntervention = (v) => ['refusal', 'fallback', 'blocked', 'truncated', 'empty'].includes(v)
 export const isTransient = (m) => hasAny(m ?? '', TRANSIENT)
-export const VERDICT_ZH = { pass: '已交付', refusal: '拒答', fallback: '软拒答', blocked: '网关拦截', truncated: '流截断', empty: '空响应' }
+/** Nhãn tiếng Việt tương ứng với từng trạng thái kết thúc */
+export const VERDICT_ZH = { pass: 'Đã bàn giao', refusal: 'Từ chối', fallback: 'Từ chối mềm', blocked: 'Bị cổng chặn', truncated: 'Bị cắt luồng', empty: 'Phản hồi rỗng' }
 export { maskFences }

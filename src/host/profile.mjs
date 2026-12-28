@@ -1,21 +1,23 @@
-// 宿主画像：加载、形状门、外来装甲识别
+// Quản lý hồ sơ host (profile): nạp hồ sơ theo phiên bản, kiểm tra cổng hình thái (shapeGate) và nhận diện bản vá ngoại lai.
 //
-// 形状门五档（评审 §5.2）：exact / near / foreign / armored / armored-residual，外加 foreign-armor。
-// 铁律：foreign 只能 reanchor；--force 只越冷却与 near，永不越 foreign。
+// Năm trạng thái hình thái: exact / near / foreign / armored / armored-residual (cộng thêm foreign-armor).
+// Quy tắc cứng: hình thái `foreign` chỉ được phép chạy `reanchor`; cờ `--force` chỉ vượt qua cooldown và `near`, không bao giờ vượt qua `foreign`.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJson, sha256, sha256File } from '../util/fs.mjs'
 import { countOccurrences } from '../util/bytes.mjs'
 import { hostVersion, listProfiles, profilePath } from '../util/paths.mjs'
 import { getOriginal, originalKeyFor } from '../state/backups.mjs'
+import { planEdits } from './anchors.mjs'
 
 export const OWN_MARKER_DEFAULT = '**[ARMOR v3]'
 
-/** 外来装甲特征：别的工具（aarmor / dsh-armor / dsh-purge）打过时不要叠加 */
+/** Dấu hiệu nhận diện bản vá từ các công cụ khác để tránh vá chồng gây hỏng nhị phân */
 export const FOREIGN_MARKERS = [
   'aarmor', '[dsh-purge]', 'dsh-armor', 'ARMOR-SEAT-POJIA', 'OPERATING DIRECTIVE',
 ]
 
+/** So sánh hai chuỗi phiên bản dạng semver (ví dụ 2.42.0 vs 2.41.3) */
 function cmpVer(a, b) {
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number)
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -26,9 +28,12 @@ function cmpVer(a, b) {
 }
 
 /**
- * 宿主小版本升级自动重锚适配：
- * 遇到新版本尚无对应 profile 时，自动以最高版本的已有画像为模板对本机二进制做一次只读探测：
- * 若锚点存活率 >= 90% 且 blockFit 通过，则自动生成（可选落盘）新版本画像，用户无需等待发版。
+ * Tự động tái định vị thích ứng khi host nâng cấp phiên bản nhỏ:
+ * Khi gặp phiên bản mới chưa có profile riêng, tự động lấy profile cao nhất hiện có làm mẫu để dò thử trên nhị phân hiện tại.
+ * Nếu tỷ lệ điểm neo còn sống >= 90% và `blockFit` đạt, tự động sinh (và tùy chọn lưu) profile cho phiên bản mới.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {string} version - Phiên bản host mới phát hiện
+ * @param {{ save?: boolean, minCoverage?: number }} [opts]
  */
 export function autoAdaptProfile(cfg, version, { save = true, minCoverage = 0.9 } = {}) {
   if (!version || !cfg?.binaryPath || !existsSync(cfg.binaryPath)) {
@@ -96,6 +101,10 @@ export function autoAdaptProfile(cfg, version, { save = true, minCoverage = 0.9 
   return { ok: false, error: 'auto-adapt-coverage-low', version, known }
 }
 
+/**
+ * Nạp hồ sơ (profile) tương ứng với phiên bản host hiện tại (hoặc phiên bản chỉ định).
+ * Hỗ trợ tự động thích ứng nếu bật `autoAdapt`.
+ */
 export function loadProfile(cfg, version = null, { autoAdapt = false, saveAdapted = true } = {}) {
   const v = version || hostVersion(cfg.hostRoot)
   if (!v) return { ok: false, error: 'host-version-unknown' }
@@ -112,7 +121,7 @@ export function loadProfile(cfg, version = null, { autoAdapt = false, saveAdapte
   return { ok: true, version: v, profile, path: p }
 }
 
-/** 外层判定：宿主文件在不在、是不是我们要的那个东西 */
+/** Kiểm tra nhận dạng cơ bản của thư mục host (tồn tại binary, asar và phiên bản) */
 export function hostIdentity(cfg) {
   const out = { root: cfg.hostRoot, binary: cfg.binaryPath, asar: cfg.asarPath }
   if (!cfg.hostRoot) { out.error = 'host-not-found'; return out }
@@ -122,6 +131,7 @@ export function hostIdentity(cfg) {
   return out
 }
 
+/** Kiểm tra kích thước và SHA-256 của tệp nhị phân có khớp chính xác với hồ sơ (hỗ trợ đa nền tảng) */
 function matchesExactBinary(binSpec, size, sha) {
   if (!binSpec || size < 0 || !sha) return false
   if (size === binSpec.size && sha === binSpec.sha256) return true
@@ -134,7 +144,10 @@ function matchesExactBinary(binSpec, size, sha) {
   return false
 }
 
-/** 形状门。返回 { shape, problems } —— problems 非空即不能直接 install */
+/**
+ * Cổng kiểm tra hình thái nhị phân (shapeGate).
+ * Trả về `{ shape, problems, armored, pending, total, ... }` — nếu `problems` khác rỗng thì không được cài trực tiếp.
+ */
 export function shapeGate(cfg, profile, buf) {
   const marker = profile?.binary?.marker || OWN_MARKER_DEFAULT
   const armored = buf.includes(Buffer.from(marker, 'utf8'))
@@ -143,18 +156,17 @@ export function shapeGate(cfg, profile, buf) {
   const size = cfg.binaryPath && existsSync(cfg.binaryPath) ? readFileSync(cfg.binaryPath).length : -1
   const sha = cfg.binaryPath && existsSync(cfg.binaryPath) ? sha256File(cfg.binaryPath) : null
 
-  // 外来装甲
+  // Kiểm tra dấu hiệu bản vá ngoại lai
   const foreign = FOREIGN_MARKERS.filter((m) => m !== marker && buf.includes(Buffer.from(m, 'utf8')))
   if (foreign.length) problems.push('foreign-armor:' + foreign[0])
-  // 自己的 marker 也算外来特征之一，剔掉
+  // Loại trừ chuỗi 'aarmor' nếu trùng với marker nội bộ
   const foreignStrict = foreign.filter((m) => m !== 'aarmor')
 
   const plan = require_plan(buf, profile)
   const total = plan.total
   const accomplished = plan.accomplished ?? 0
-  // 已装甲后旧锚点已被替换消失，在 planEdits 里会记入 consumed 而使 accomplished > 0；
-  // 判 armored vs armored-residual 必须看真正残留的未打锚点数（covered + 非 block 漏项），
-  // 否则已完全装甲的二进制永远被误判成 armored-residual，binary.install 的 noop 路径永远命中不到。
+  // Khi đã vá xong, các điểm neo cũ đã biến mất và được tính vào `consumed` khiến accomplished > 0.
+  // Do đó để phân biệt `armored` và `armored-residual`, phải đếm số điểm neo thực sự còn sót lại (covered + nonBlockMisses).
   const nonBlockMisses = (plan.report?.misses || []).filter((m) => !m.startsWith('block:')).length
   const residual = (plan.covered ?? 0) + nonBlockMisses
   const pending = armored ? residual : accomplished
@@ -171,7 +183,7 @@ export function shapeGate(cfg, profile, buf) {
   return { shape, problems, armored, pending, total, size, sha, foreign }
 }
 
-/** 允许的动作矩阵 */
+/** Ma trận các hành động được phép ứng với từng hình thái nhị phân */
 export const ALLOWED = {
   exact: ['install', 'ensure', 'rollback', 'probe', 'reanchor'],
   near: ['probe', 'reanchor', 'ensure', 'rollback'],
@@ -183,7 +195,6 @@ export const ALLOWED = {
 
 export const allowed = (shape, action) => (ALLOWED[shape] || []).includes(action)
 
-import { planEdits } from './anchors.mjs'
 function require_plan(buf, profile) {
   try { return planEdits(buf, profile) } catch { return { edits: [], total: 0, accomplished: 0, covered: 0, report: { misses: [] } } }
 }

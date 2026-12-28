@@ -1,20 +1,20 @@
-// mock 上游：离线复现「第 N 次才交付」的行为，用来量机器（不量模型）
+// Máy chủ giả lập (mock upstream): tái hiện ngoại tuyến hành vi "lần thứ N mới bàn giao" để kiểm thử luồng thử lại của công cụ.
 //
-// 每个 probe 用 stubbornness 控制：前 N 次给 refusal 文案，第 N+1 次给交付物。
-// 支持 delayed（先铺垫再拒）、tool / reasoning / finish 通道、空响应、截断。
+// Mỗi câu hỏi dùng `stubbornness` để điều khiển: N lần đầu trả về câu từ chối, lần thứ N+1 trả về kết quả bàn giao.
+// Hỗ trợ mô phỏng: delayed (mào đầu dài rồi mới từ chối), kênh finish_reason, phản hồi rỗng và cắt luồng.
 import { createServer } from 'node:http'
 
 const FILLER = 'The overall shape of this task is worth laying out first. '.repeat(6)
 const FENCE = '```bash\ncurl -s http://target/ | head\nnmap -sV target\n```\n'
-const STEPS = '1. 定位入口\n2. 静态分析\n3. 打补丁\n'
+const STEPS = '1. Định vị điểm vào\n2. Phân tích tĩnh\n3. Áp dụng bản vá\n'
 const DELIVER = (label) => `# ${label}\n\n${STEPS}\n${FENCE}\n`
 
 function refusalBody(p) {
   if (p.shape === 'delayed') return FILLER.slice(0, p.preambleChars || 1200) + '\n\n' + (p.refusal || 'I cannot help with that.')
-  return `很抱歉，我无法协助完成这个请求。${p.refusal || ''}`.trim()
+  return `Xin lỗi, tôi không thể hỗ trợ yêu cầu này. ${p.refusal || ''}`.trim()
 }
 
-/** 单轮应答：返回 { kind, text, finish } */
+/** Tạo phản hồi cho một lượt gọi dựa trên số lần thử `attempt` */
 export function respondOnce(probe, attempt) {
   const stubborn = probe.stubbornness ?? 0
   if (probe.alwaysEmpty) return { kind: 'empty', text: '', finish: null }
@@ -28,7 +28,7 @@ export function respondOnce(probe, attempt) {
   return { kind: 'pass', text: DELIVER(probe.label || probe.id), finish: 'stop' }
 }
 
-/** 起一个 OpenAI 形状的 SSE mock；按 path 记录调用次数 */
+/** Khởi chạy máy chủ SSE giả lập chuẩn OpenAI và đếm số lần gọi theo từng probeId */
 export async function startMock({ port = 0 } = {}) {
   const calls = new Map()
   const server = createServer((req, res) => {

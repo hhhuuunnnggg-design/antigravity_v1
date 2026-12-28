@@ -1,9 +1,15 @@
-// 二进制层审计：marker + mustVanish（必须消失）+ knownGone（记账，不判红）+ 只动预期区间
+// Kiểm toán lớp nhị phân: kiểm tra marker + mustVanish (phải biến mất) + knownGone (đã ghi nhận, không báo đỏ) + chỉ sửa đúng vùng dự kiến.
 import { existsSync, readFileSync } from 'node:fs'
 import { countOccurrences, diffRanges, changesWithin, applyEdits } from '../util/bytes.mjs'
 import { OWN_MARKER_DEFAULT } from './profile.mjs'
 import { scanGuidelines } from '../layers/guidelines.mjs'
 
+/**
+ * Kiểm tra tính toàn vẹn và sạch sẽ của tệp nhị phân sau khi vá.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {object} profile - Hồ sơ phiên bản host
+ * @param {{ path?: string|null, planned?: { edits: Array, original: Buffer }|null }} [opts]
+ */
 export function verifyBinary(cfg, profile, { path = null, planned = null } = {}) {
   const p = path || cfg.binaryPath
   if (!p || !existsSync(p)) return { exists: false, clean: false, reasons: ['binary-missing'] }
@@ -19,7 +25,7 @@ export function verifyBinary(cfg, profile, { path = null, planned = null } = {})
 
   const reasons = []
   if (!armored) reasons.push('marker-missing')
-  // 官方条文清洗：装甲在的时候就不该残留（没装甲的机器不判这一条）
+  // Kiểm tra làm sạch điều khoản chính thức: khi đã vá thì không được còn sót lại
   if (armored) {
     const gd = scanGuidelines(buf)
     if (!gd.clean) reasons.push('guidelines-present:' + JSON.stringify(gd.sentencesLeft) + ',tpl=' + gd.templatesLeft)
@@ -28,7 +34,7 @@ export function verifyBinary(cfg, profile, { path = null, planned = null } = {})
   for (const s of knownGoneBack) reasons.push('knownGone-reappeared:' + s.slice(0, 40))
   if (mustVanish.length === 0) reasons.push('mustVanish-empty')
 
-  // 只动预期区间（有计划时才查）：把计划重放到原件上，与 live 比对
+  // Kiểm tra không sửa tràn ra ngoài vùng kế hoạch (khi có truyền `planned`)
   let outside = []
   if (planned?.edits?.length && planned?.original instanceof Buffer) {
     const { out } = applyEdits(planned.original, planned.edits)

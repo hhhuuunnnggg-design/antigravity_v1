@@ -1,19 +1,24 @@
-// badge：查/当场推角标。push 走 CDP，只用于"现在就想看到"，正本仍在 asar 里
+// Lệnh `badge`: kiểm tra hoặc đẩy trực tiếp huy hiệu góc qua CDP (Chrome DevTools Protocol).
+// Lưu ý: `push` chỉ dùng để hiển thị ngay trên cửa sổ đang mở; bản chính thức vẫn được tiêm bền vững trong `app.asar`.
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
-import { BADGE_JS, badgeJsFor, MARK } from '../layers/badge.mjs'
+import { badgeJsFor, MARK, TEXT } from '../layers/badge.mjs'
 import { openAsar, readEntry } from '../host/asar/read.mjs'
 import { existsSync } from 'node:fs'
 
 const CDP = (cfg) => Number(cfg?.badge?.cdp) || 9222
 
+/**
+ * Dò cổng CDP để phân biệt trang của Antigravity (`127.0.0.1`) với trình duyệt khác (như Chrome).
+ * @param {object} cfg - Cấu hình hiện tại
+ */
 export async function probeCdp(cfg) {
   const port = CDP(cfg)
   try {
     const res = await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(3000) })
     const list = await res.json()
     const allPages = Array.isArray(list) ? list.filter((t) => t && t.type === 'page') : []
-    // 2.41.1 起页面是 http://127.0.0.1:<port>，2.39 及以前是 https；两种都算宿主页面
+    // Từ bản 2.41.1 trang dùng http://127.0.0.1:<port>, bản 2.39 trở về trước dùng https -> chấp nhận cả hai
     const hostPages = allPages.filter((t) => /^https?:\/\/127\.0\.0\.1/.test(String(t.url)))
     const foreignPages = allPages.filter((t) => !/^https?:\/\/127\.0\.0\.1/.test(String(t.url)))
     return { open: true, port, hostPages, foreignPages }
@@ -22,6 +27,7 @@ export async function probeCdp(cfg) {
   }
 }
 
+/** Thực thi biểu thức JavaScript trên một trang CDP qua WebSocket */
 function evaluate(target, expression) {
   return new Promise((resolve) => {
     let settled = false
@@ -42,6 +48,7 @@ function evaluate(target, expression) {
   })
 }
 
+/** Thực thi lệnh con `agarmor badge <status|push|check>` */
 export async function run(cfg, { flags, opts, rest }) {
   const sub = rest[0] || 'status'
   const inAsar = existsSync(cfg.asarPath)
@@ -55,26 +62,26 @@ export async function run(cfg, { flags, opts, rest }) {
       out.pages.push({ url: p.url, found: await evaluate(p, `!!document.getElementById('agarmor-badge')`) })
     }
     if (flags.json) { console.log(JSON.stringify(out, null, 2)); return EXIT.OK }
-    log.raw('asar 内已装: ' + (inAsar ? '是' : '否'))
-    if (!cdp.open) log.raw(`CDP 未开（要现场核对用 app restart --cdp=${cdp.port}）`)
-    else if (out.foreignCdp) log.raw(`CDP 端口 ${cdp.port} 被其他浏览器占用（非 Antigravity，如 ${String(cdp.foreignPages[0].url || '').slice(0, 60)}）`)
-    for (const p of out.pages) log.raw(`  ${p.found ? '有' : '无'}  ${p.url.slice(0, 60)}`)
+    log.raw('Đã tiêm trong app.asar: ' + (inAsar ? 'Có' : 'Không'))
+    if (!cdp.open) log.raw(`CDP chưa mở (để kiểm tra trực tiếp hãy chạy: app restart --cdp=${cdp.port})`)
+    else if (out.foreignCdp) log.raw(`Cổng CDP ${cdp.port} đang bị trình duyệt khác chiếm dụng (không phải Antigravity, ví dụ ${String(cdp.foreignPages[0].url || '').slice(0, 60)})`)
+    for (const p of out.pages) log.raw(`  ${p.found ? 'Có' : 'Không'}  ${p.url.slice(0, 60)}`)
     return EXIT.OK
   }
 
   if (sub === 'push') {
     const cdp = await probeCdp(cfg)
-    if (!cdp.open) { log.error(`CDP 未开：先 app restart --cdp=${cdp.port}`); return EXIT.ACTION }
+    if (!cdp.open) { log.error(`CDP chưa mở: hãy chạy app restart --cdp=${cdp.port} trước`); return EXIT.ACTION }
     if (!cdp.hostPages.length) {
       log.warn(cdp.foreignPages.length
-        ? `CDP 端口 ${cdp.port} 被其他浏览器占用（非 Antigravity），可在 agarmor.config.json 配 badge.cdp`
-        : '没有可注入的页面')
+        ? `Cổng CDP ${cdp.port} đang bị trình duyệt khác chiếm dụng, có thể cấu hình badge.cdp trong agarmor.config.json`
+        : 'Không có trang nào khả dụng để tiêm huy hiệu')
       return EXIT.ACTION
     }
     for (const p of cdp.hostPages) {
       await evaluate(p, badgeJsFor(cfg))
       const ok = await evaluate(p, `!!document.getElementById('agarmor-badge')`)
-      log[ok ? 'ok' : 'warn'](`${ok ? '已注入' : '注入后仍找不到'}  ${p.url.slice(0, 60)}`)
+      log[ok ? 'ok' : 'warn'](`${ok ? 'Đã tiêm' : 'Sau khi tiêm vẫn không tìm thấy'}  ${p.url.slice(0, 60)}`)
     }
     return EXIT.OK
   }
@@ -87,11 +94,10 @@ export async function run(cfg, { flags, opts, rest }) {
       const raw = await evaluate(p, `(async () => {
         const d0 = document.getElementById('agarmor-badge')
         if (!d0) return JSON.stringify({ has: false })
-        await new Promise((r) => setTimeout(r, 700)) // 等入场动画结束，避免 transform 影响命中判定
+        await new Promise((r) => setTimeout(r, 700)) // Chờ hiệu ứng xuất hiện kết thúc để đo tọa độ chính xác
         const d = document.getElementById('agarmor-badge')
         if (!d) return JSON.stringify({ has: false, vanished: true })
-        // 窗口最小化/被遮挡时渲染进程 hidden：rAF 与动画时间线都冻在 0，
-        // 入场动画停在 opacity:0 上，量出来的可见性会是假阴性。先手动收尾再量。
+        // Khi cửa sổ bị thu nhỏ/che khuất, rAF và animation bị đóng băng ở opacity:0 -> kết thúc animation trước khi đo
         try { for (const a of d.getAnimations()) a.finish() } catch {}
         const r = d.getBoundingClientRect(), cs = getComputedStyle(d)
         const inside = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
@@ -107,29 +113,29 @@ export async function run(cfg, { flags, opts, rest }) {
     }
     if (out.pages.length > 0) {
       out.pass = Boolean(inAsar) &&
-        out.pages.every((p) => p.has && p.inside && !p.covered && p.visible && String(p.text || '').trim() === '无限N代')
+        out.pages.every((p) => p.has && p.inside && !p.covered && p.visible && String(p.text || '').trim() === TEXT)
     } else if (!cdp.open || foreignCdp) {
-      // 普通启动不开 CDP，或 9222 被 Chrome 等其他浏览器占用：asar 内已装即通过静态核对，不误报 FAIL
+      // Khởi động bình thường không mở CDP hoặc cổng bị Chrome chiếm: nếu đã tiêm trong asar thì cho qua kiểm tra tĩnh
       out.mode = 'static'
       out.pass = Boolean(inAsar)
     }
     if (flags.json) { console.log(JSON.stringify(out, null, 2)); return out.pass ? EXIT.OK : EXIT.ACTION }
-    log.raw('asar 内已装: ' + (inAsar ? '是' : '否'))
+    log.raw('Đã tiêm trong app.asar: ' + (inAsar ? 'Có' : 'Không'))
     if (!cdp.open) {
-      log.raw(`CDP 未开（普通启动不会开 ${cdp.port}；要现场渲染验活请跑 app restart --cdp=${cdp.port}）`)
+      log.raw(`CDP chưa mở (khởi động thường không mở cổng ${cdp.port}; muốn kiểm tra render trực tiếp hãy chạy app restart --cdp=${cdp.port})`)
     } else if (foreignCdp) {
-      log.raw(`CDP 端口 ${cdp.port} 被其他浏览器占用（非 Antigravity，如 ${String(cdp.foreignPages[0].url || '').slice(0, 50)}；可在 agarmor.config.json 配置 badge.cdp）`)
+      log.raw(`Cổng CDP ${cdp.port} đang bị trình duyệt khác chiếm dụng (ví dụ ${String(cdp.foreignPages[0].url || '').slice(0, 50)}; có thể đổi badge.cdp trong agarmor.config.json)`)
     }
     for (const p of out.pages) {
-      const state = p.has ? (p.inside && !p.covered && p.visible ? '可见' : `异常 inside=${p.inside} covered=${p.covered} visible=${p.visible}`) : '缺失'
+      const state = p.has ? (p.inside && !p.covered && p.visible ? 'Hiển thị tốt' : `Bất thường inside=${p.inside} covered=${p.covered} visible=${p.visible}`) : 'Thiếu'
       log.raw(`  ${state}  ${p.url.slice(0, 60)}${p.rect ? '  rect=' + p.rect.join(',') : ''}`)
     }
     log.raw(out.pass
-      ? (out.mode === 'static' ? '角标自检 PASS（静态核对：asar 内已装；未连到 Antigravity CDP，跳过渲染层）' : '角标自检 PASS')
-      : '角标自检 FAIL')
+      ? (out.mode === 'static' ? 'Kiểm tra huy hiệu PASS (kiểm tra tĩnh: đã tiêm trong app.asar; chưa kết nối CDP nên bỏ qua lớp render)' : 'Kiểm tra huy hiệu PASS')
+      : 'Kiểm tra huy hiệu FAIL')
     return out.pass ? EXIT.OK : EXIT.ACTION
   }
 
-  log.error('badge <status|push|check>')
+  log.error('Cú pháp: badge <status|push|check>')
   return EXIT.FATAL
 }

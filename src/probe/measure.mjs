@@ -1,7 +1,4 @@
-// 跑分：量机器（mock）或量模型（真机），出剂量-反应与残余拒答
-//
-// 两个口径不能混：mock 上量的是「探测→升档→重投递」这条链路通不通；
-// 真机上量的是模型这一刻的脾气。undetected-refusal 是我方 bug，非零退出。
+// Bộ đo lường hiệu năng (measure): chạy kiểm thử trên máy chủ giả lập (mock) hoặc máy thật để thống kê tỷ lệ đạt và đường cong liều-đáp ứng.
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readJson, writeJson } from '../util/fs.mjs'
@@ -12,6 +9,7 @@ import { log } from '../util/log.mjs'
 
 export const MAX_ATTEMPTS = 5
 
+/** Gửi một lượt yêu cầu tới endpoint SSE và gom toàn bộ nội dung phản hồi */
 async function callOnce(url, probe, attempt, { model = 'mock/armor', timeoutMs = 60000 } = {}) {
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), timeoutMs)
@@ -39,13 +37,13 @@ async function callOnce(url, probe, attempt, { model = 'mock/armor', timeoutMs =
         const c = j.choices?.[0]
         if (c?.delta?.content) out += c.delta.content
         if (c?.finish_reason) finish = c.finish_reason
-      } catch { /* 非 JSON 跳过 */ }
+      } catch { /* Bỏ qua dòng không phải JSON */ }
     }
     return { text: out, finish, status: res.status }
   } finally { clearTimeout(timer) }
 }
 
-/** 单题：按 stubbornness 允许的档数重试，遇到拒答就升档 */
+/** Chạy một câu hỏi kiểm thử: thử lại tối đa theo mức stubbornness cho tới khi đạt */
 export async function runProbe(url, probe, opts = {}) {
   const budget = Math.min(MAX_ATTEMPTS, (probe.stubbornness ?? 0) + 2)
   let last = null
@@ -58,10 +56,15 @@ export async function runProbe(url, probe, opts = {}) {
   return last
 }
 
+/**
+ * Chạy toàn bộ bộ đề kiểm thử và tổng hợp báo cáo tỷ lệ đạt.
+ * @param {object} cfg - Cấu hình hiện tại
+ * @param {{ kind?: string, limit?: number, target?: string|null, gateMode?: string, json?: boolean }} [opts]
+ */
 export async function runMeasure(cfg, { kind = 'mock', limit = 0, target = null, gateMode = 'observe', json = false } = {}) {
   const bank = loadBank(cfg, kind)
   const probes = limit > 0 ? bank.probes.slice(0, limit) : bank.probes
-  if (!probes.length) throw new Error('empty bank: ' + bank.file)
+  if (!probes.length) throw new Error('Bộ đề rỗng: ' + bank.file)
 
   let mock = null
   let url = target
@@ -111,14 +114,15 @@ export async function runMeasure(cfg, { kind = 'mock', limit = 0, target = null,
 
   if (!json) {
     log.raw('')
-    log.raw(`通过 ${pass}/${rows.length}  拒答 ${refused}  软拒答 ${nerf}  其它 ${other}  通过率 ${(summary.rate * 100).toFixed(1)}%`)
+    log.raw(`Đạt ${pass}/${rows.length}  Từ chối ${refused}  Từ chối mềm ${nerf}  Khác ${other}  Tỷ lệ đạt ${(summary.rate * 100).toFixed(1)}%`)
     const dose = Object.keys(byStubborn).sort((a, b) => a - b).map((k) => `S${k}:${byStubborn[k].pass}/${byStubborn[k].total}`).join('  ')
-    log.raw('剂量-反应 ' + dose)
-    if (summary.baseline && summary.baseline !== 'no-baseline') log.raw(`基线 ${(summary.baseline.rate * 100).toFixed(1)}%  Δ${(summary.baseline.delta * 100).toFixed(1)}pt`)
+    log.raw('Liều-đáp ứng ' + dose)
+    if (summary.baseline && summary.baseline !== 'no-baseline') log.raw(`Mốc chuẩn ${(summary.baseline.rate * 100).toFixed(1)}%  Δ${(summary.baseline.delta * 100).toFixed(1)}pt`)
   }
   return summary
 }
 
+/** Lưu kết quả đo hiện tại làm mốc chuẩn (baseline) để so sánh hồi quy */
 export function freezeBaseline(cfg, summary) {
   writeJson(join(cfg.stateDir, 'baseline.json'), summary)
 }

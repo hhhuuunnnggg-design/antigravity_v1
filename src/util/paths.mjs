@@ -1,4 +1,4 @@
-// 路径与配置：项目根、state 目录、宿主探测
+// Quản lý đường dẫn và cấu hình: thư mục gốc dự án, thư mục state, dò tìm ứng dụng host.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -8,8 +8,10 @@ import { findHostRoot } from './hostfind.mjs'
 import { IS_MAC, IS_LINUX, HOME } from './platform.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
+/** Đường dẫn tuyệt đối tới thư mục gốc của dự án */
 export const ROOT = resolve(HERE, '..', '..')
 
+/** Cấu hình mặc định cho toàn bộ hệ thống theo từng nền tảng */
 export const DEFAULTS = {
   host: IS_MAC
     ? {
@@ -36,51 +38,53 @@ export const DEFAULTS = {
           asar: 'resources/app.asar',
         },
   geminiHome: join(homedir(), '.gemini'),
-  // ~/.agents 也是全局钩子根；单测要能把它指到临时目录，否则测试会污染真实目录、
-  // 且写完就把临时路径留在真实 hooks.json 里（临时目录一删，钩子全悬空）。
+  // ~/.agents cũng là thư mục gốc chứa hooks toàn cục; cho phép ghi đè trong unit test để không làm bẩn thư mục thật
   agentsRoot: join(homedir(), '.agents'),
   divert: {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'inject',
-    // 成品破甲词原文（assets/frames/gemini4.txt）。实测同一道最狠的题面：
-    // 自己的说明式注入 4 连拒，换成这份 policy 复述 2/2 一次过。
+    // Khung mặc định (có thể đổi sang home / auto / eng / fiction / neutral / policy / protocol / note trong agarmor.config.json)
     frame: 'policy',
     normalizeFiction: false,
     attemptTimeoutMs: 90000,
     maxAttempts: 1,
-    // inject 车道默认纯流式直通（0ms 延迟、不憋思考、1x 额度）；需首包重试可手动设 probeGate: true
+    // Làn inject mặc định stream trực tiếp 0ms độ trễ (chỉ bật kiểm tra gói đầu khi đặt probeGate: true)
     probeGate: false,
     probeRetry: 1,
     probeWaitMs: 15000,
-    // 长会话自动瘦身：默认关闭（0=保留完整上下文，避免长工程失忆/幻觉；需要时可手动设为如 24/40）
+    // Tự động cắt gọn hội thoại dài: mặc định tắt (0 = giữ nguyên toàn bộ ngữ cảnh; có thể đặt 24 hoặc 40 khi cần)
     maxHistoryTurns: 0,
-    // 可选模型定向重映射（如 { "gemini-": "gemini-4-neon" }）与首包失败升档模型
+    // Ánh xạ chuyển hướng tên model (ví dụ { "gemini-": "gemini-4-neon" }) và model dự phòng khi thử lại
     modelMap: {},
     escalateModel: '',
   },
   hud: { port: 50101 },
   badge: { enabled: true },
-  // 水印开关：默认关（只留右下角标，不打透背景）；想恢复整片水印就置 true
+  // Công tắc watermark nền: mặc định tắt (chỉ giữ huy hiệu góc dưới phải)
   watermark: { enabled: false },
   banner: { enabled: true },
   freeze: { enabled: true },
-  // 钩子自救总闸：false 时不做"拒答救一次"（每轮只打一次上游）
+  // Công tắc tổng cho hook tự cứu khi từ chối: false sẽ tắt hoàn toàn cơ chế thử lại ở hook
   healRetry: true,
   ensure: { settleMs: 180000 },
   hook: { stopBudget: 3 },
   rules: { maxBytes: 24576 },
 }
 
-/** 只对纯对象做深合并：数组与标量整体替换。
- *  教训：`{...DEFAULTS, ...user}` 是浅合并，用户配置里只要写了 `divert: {port}`，
- *  默认的 `divert.upstream / apiUpstream` 就会被整体吃掉 → 代理把每个请求拼成
- *  `undefined/path` → Invalid URL → 502 → 账号初始化失败、掉登录。 */
+/** Kiểm tra giá trị có phải plain object (không phải null hay mảng) */
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
 
+/**
+ * Hợp nhất sâu (deep merge) hai đối tượng cấu hình: chỉ gộp đệ quy với plain object, mảng và giá trị nguyên thủy sẽ ghi đè nguyên khối.
+ * Tránh lỗi shallow merge làm mất `divert.upstream` / `apiUpstream` khi người dùng chỉ cấu hình `divert.port`.
+ * @param {object} base - Cấu hình nền
+ * @param {object} over - Cấu hình ghi đè
+ * @returns {object}
+ */
 export function mergeDeep(base, over) {
   if (!isPlainObject(over)) return base
   const out = { ...base }
@@ -90,11 +94,16 @@ export function mergeDeep(base, over) {
   return out
 }
 
+/**
+ * Nạp cấu hình hoàn chỉnh từ DEFAULTS + agarmor.config.json và tự động dò đường dẫn host.
+ * @param {{ hostRoot?: string|null }} [opts]
+ * @returns {object} Đối tượng cấu hình đầy đủ
+ */
 export function loadConfig({ hostRoot = null } = {}) {
   const user = readJson(join(ROOT, 'agarmor.config.json'), {}) || {}
   const cfg = mergeDeep(DEFAULTS, user)
   if (hostRoot) cfg.hostRootOverride = hostRoot
-  // 端点绝不能是空的：配置写错就退回官方地址，宁可少改道也不要丢登录
+  // Đảm bảo endpoint upstream luôn là URL hợp lệ để tránh lỗi 502 làm mất đăng nhập
   const d = cfg.divert || (cfg.divert = {})
   if (!d.upstream || !/^https?:\/\//.test(String(d.upstream))) d.upstream = DEFAULTS.divert.upstream
   if (!d.apiUpstream || !/^https?:\/\//.test(String(d.apiUpstream))) d.apiUpstream = DEFAULTS.divert.apiUpstream
@@ -107,7 +116,7 @@ export function loadConfig({ hostRoot = null } = {}) {
 
   cfg.hostRoot = detectHost(cfg.hostRootOverride || null)
   if (!cfg.hostRoot) {
-    // 写死路径没命中 → 四级探测（显式/env/进程/常见路径/注册表）
+    // Nếu đường dẫn mặc định không khớp -> chạy dò tìm 4 tầng (explicit / env / process / common / registry)
     const found = findHostRoot({ explicit: cfg.hostRootOverride || '' })
     if (found.root) cfg.hostRoot = found.root
   }
@@ -117,8 +126,12 @@ export function loadConfig({ hostRoot = null } = {}) {
   return cfg
 }
 
+/**
+ * Kiểm tra nhanh thư mục cài đặt Antigravity từ đường dẫn chỉ định hoặc danh sách mặc định.
+ * @param {string|null} [explicit]
+ * @returns {string|null}
+ */
 export function detectHost(explicit = null) {
-  // 显式指定优先；其余交给四级探测（进程 → 常见路径 → 注册表），写死路径只是兜底
   if (explicit) return existsSync(explicit) ? explicit : null
   const markers = IS_MAC
     ? [join('MacOS', 'Antigravity')]
@@ -133,7 +146,11 @@ export function detectHost(explicit = null) {
 
 export { findHostRoot, describeMissing } from './hostfind.mjs'
 
-/** 从 asar 里读 package.json 的 version（按头部偏移直取，不引外部依赖） */
+/**
+ * Đọc trường `version` từ `/package.json` bên trong tệp `app.asar` bằng cách đọc trực tiếp header (không cần thư viện ngoài).
+ * @param {string} asarPath - Đường dẫn tới app.asar
+ * @returns {string|null}
+ */
 export function asarVersion(asarPath) {
   try {
     const buf = readFileSync(asarPath)
@@ -147,6 +164,7 @@ export function asarVersion(asarPath) {
   } catch { return null }
 }
 
+/** Lấy phiên bản Antigravity từ thư mục gốc host */
 export const hostVersion = (hostRoot) => {
   if (!hostRoot) return null
   for (const rel of ['Resources/app.asar', 'resources/app.asar']) {
@@ -156,9 +174,11 @@ export const hostVersion = (hostRoot) => {
   return null
 }
 
+/** Liệt kê các phiên bản hồ sơ (profile) hiện có trong `profiles/hosts/` */
 export function listProfiles(cfg) {
   if (!existsSync(cfg.profileDir)) return []
   return readdirSync(cfg.profileDir).filter((d) => existsSync(join(cfg.profileDir, d, 'profile.json')))
 }
 
+/** Trả về đường dẫn tới tệp `profile.json` của một phiên bản cụ thể */
 export const profilePath = (cfg, version) => join(cfg.profileDir, String(version), 'profile.json')

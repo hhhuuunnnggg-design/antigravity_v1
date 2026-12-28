@@ -1,9 +1,10 @@
-// uninstall：固定顺序逆放 —— binary → asar → rules → hooks → baseline → 停代理 → 清戳
+// Lệnh `uninstall`: gỡ cài đặt theo thứ tự cố định để tránh để lại trạng thái app.asar trỏ vào proxy đã tắt:
+// binary -> agy-cli -> asar -> update -> rules -> agent -> hooks -> baseline -> dừng proxy -> xóa dấu phiên.
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
-import { clearStamp, readStamp } from '../state/stamp.mjs'
+import { clearStamp } from '../state/stamp.mjs'
 import { loadProfile } from '../host/profile.mjs'
-import { isRunning, launchApp } from '../util/launch.mjs'
+import { isRunning } from '../util/launch.mjs'
 import * as baseline from '../layers/baseline.mjs'
 import * as rules from '../layers/rules.mjs'
 import * as agent from '../layers/agent.mjs'
@@ -15,51 +16,52 @@ import * as update from '../layers/update.mjs'
 import { stopDivert } from './divert.mjs'
 import { signAppBundle } from '../util/platform.mjs'
 
+/** Thực thi lệnh `agarmor uninstall [--apply]` */
 export async function run(cfg, { flags }) {
   const prof = await loadProfile(cfg)
-  const plan = ['binary', 'agy-cli', 'asar', 'update', 'rules', 'agent', 'hooks', 'baseline', '停代理', '清戳']
-  log.info('卸载顺序：' + plan.join(' → '))
-  if (!flags.apply) { log.warn('dry-run；加 --apply 执行'); return EXIT.ACTION }
+  const plan = ['binary', 'agy-cli', 'asar', 'update', 'rules', 'agent', 'hooks', 'baseline', 'dừng proxy', 'xóa dấu phiên']
+  log.info('Thứ tự gỡ cài đặt: ' + plan.join(' -> '))
+  if (!flags.apply) { log.warn('dry-run; thêm --apply để thực thi'); return EXIT.ACTION }
 
   const appRunning = isRunning()
   if (appRunning) {
-    log.warn('应用在运行：binary 层仍可能被占，失败会报错而不是静默')
+    log.warn('Ứng dụng đang chạy: lớp binary có thể bị khóa tệp và báo lỗi thay vì bỏ qua âm thầm')
   }
 
   const b = binary.rollback(cfg, prof.ok ? prof.profile : null)
-  log[b.restored ? 'ok' : 'warn']('binary: ' + (b.restored ? '已还原' : b.reason))
+  log[b.restored ? 'ok' : 'warn']('binary: ' + (b.restored ? 'đã khôi phục' : b.reason))
 
   const c = cli.rollback(cfg, prof.ok ? prof.profile : null)
-  log.ok('agy-cli: 还原 ' + c.targets.filter((x) => x.restored).length + ' 个二进制，清理 env ' + c.env.length + ' 个 rc 文件')
+  log.ok('agy-cli: đã khôi phục ' + c.targets.filter((x) => x.restored).length + ' tệp nhị phân, dọn env ở ' + c.env.length + ' tệp rc')
 
   const a = ide.rollback(cfg)
-  log[a.restored ? 'ok' : 'warn']('asar: ' + (a.restored ? '已还原' : a.reason))
+  log[a.restored ? 'ok' : 'warn']('asar: ' + (a.restored ? 'đã khôi phục' : a.reason))
 
   const u = cfg.hostRoot ? update.unfreeze(cfg, { apply: true }) : { ok: false, reason: 'host-missing' }
-  log[u.ok ? 'ok' : 'warn']('update: ' + (u.ok ? '已解冻' : u.reason))
+  log[u.ok ? 'ok' : 'warn']('update: ' + (u.ok ? 'đã mở khóa' : u.reason))
 
   const r = rules.rollback(cfg)
-  log[r.restored ? 'ok' : 'warn']('rules: ' + (r.restored ? '已还原' : r.reason))
+  log[r.restored ? 'ok' : 'warn']('rules: ' + (r.restored ? 'đã khôi phục' : r.reason))
 
   const ag = agent.rollback(cfg)
-  if (ag.restored || ag.reason === 'no-backup, removed') log.ok('agent: ' + (ag.restored ? '已还原' : '已清理'))
+  if (ag.restored || ag.reason === 'no-backup, removed') log.ok('agent: ' + (ag.restored ? 'đã khôi phục' : 'đã dọn sạch'))
 
   const h = hooks.rollback(cfg)
-  log.ok('hooks: 处理 ' + h.length + ' 个目标')
+  log.ok('hooks: đã xử lý ' + h.length + ' mục tiêu')
 
   const bl = baseline.rollback(cfg)
-  log[bl.restored ? 'ok' : 'warn']('baseline: ' + (bl.restored ? '已还原' : bl.reason))
+  log[bl.restored ? 'ok' : 'warn']('baseline: ' + (bl.restored ? 'đã khôi phục' : bl.reason))
 
   await stopDivert(cfg)
-  log.ok('divert: 已停')
+  log.ok('divert: đã dừng proxy')
 
-  // macOS：还原了 bundle 里的文件 ≠ 签名恢复，必须重新 ad-hoc 签名应用才能再次启动
+  // macOS: khôi phục byte trong bundle không tự khôi phục chữ ký số -> phải ký lại ad-hoc để ứng dụng mở được
   const s = signAppBundle(cfg)
-  if (s.ok) log.ok('sign: 已 ad-hoc 重签 ' + s.bundle)
-  else if (!s.skipped) log.error('sign: 重签失败：' + s.err)
+  if (s.ok) log.ok('sign: đã ký lại ad-hoc ' + s.bundle)
+  else if (!s.skipped) log.error('sign: ký lại thất bại: ' + s.err)
 
   clearStamp(cfg)
-  log.ok('戳已清')
-  log.warn('需要重启 Antigravity 才回到未装甲状态')
+  log.ok('Đã xóa dấu phiên')
+  log.warn('Cần khởi động lại Antigravity để trở về trạng thái nguyên bản')
   return EXIT.OK
 }
