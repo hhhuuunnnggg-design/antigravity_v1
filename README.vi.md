@@ -92,14 +92,14 @@ Trước khi bấm cài, hãy chọn 1 trong 4 chế độ tùy theo nhu cầu c
 
 | Tên file | Ý nghĩa tiếng Việt | Chức năng thực tế |
 |---|---|---|
-| [`安装.cmd`](安装.cmd) | **Cài đặt** | Gọi `install.ps1`: kiểm tra Node & host → tự đóng Antigravity → cài Full Mode → khởi động proxy + watchdog → đăng ký tự chạy cùng Windows → mở lại Antigravity & chạy `verify` |
-| [`验证.cmd`](验证.cmd) | **Kiểm tra / Tự kiểm** | Gọi `verify.ps1`: chạy lần lượt `status`, `verify`, `divert status`, `badge check` |
-| [`修正代理.cmd`](修正代理.cmd) | **Khởi động lại proxy** | Chạy `node bin\agarmor.mjs divert start --watchdog` (dùng khi IDE báo lỗi mạng/đăng nhập do proxy chưa chạy) |
-| [`卸载.cmd`](卸载.cmd) | **Gỡ cài đặt** | Gọi `uninstall.ps1`: đóng Antigravity → khôi phục toàn bộ file gốc → tắt proxy → xóa mục tự khởi động Windows → mở lại Antigravity |
+| [`install.cmd`](install.cmd) | **Cài đặt** | Gọi `install.ps1`: kiểm tra Node & host → tự đóng Antigravity → cài Full Mode → khởi động proxy + watchdog → đăng ký tự chạy cùng Windows → mở lại Antigravity & chạy `verify` |
+| [`verify.cmd`](verify.cmd) | **Kiểm tra / Tự kiểm** | Gọi `verify.ps1`: chạy lần lượt `status`, `verify`, `divert status`, `badge check` |
+| [`fix-proxy.cmd`](fix-proxy.cmd) | **Khởi động lại proxy** | Chạy `node bin\agarmor.mjs divert start --watchdog` (dùng khi IDE báo lỗi mạng/đăng nhập do proxy chưa chạy) |
+| [`uninstall.cmd`](uninstall.cmd) | **Gỡ cài đặt** | Gọi `uninstall.ps1`: đóng Antigravity → khôi phục toàn bộ file gốc → tắt proxy → xóa mục tự khởi động Windows → mở lại Antigravity |
 
 #### Cách A — Chạy tự động 1 bước (Full Mode, khuyên dùng)
 
-Nhấp đúp **`安装.cmd`**, hoặc chạy trong PowerShell tại thư mục dự án:
+Nhấp đúp **`install.cmd`**, hoặc chạy trong PowerShell tại thư mục dự án:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -460,7 +460,7 @@ npm run selftest
    ```powershell
    node bin/agarmor.mjs update unfreeze --apply
    ```
-   *(Hoặc chạy gỡ cài đặt sạch bằng `卸载.cmd` / `./uninstall.sh` / `./uninstall-linux.sh` trước khi nâng cấp.)*
+   *(Hoặc chạy gỡ cài đặt sạch bằng `uninstall.cmd` / `./uninstall.sh` / `./uninstall-linux.sh` trước khi nâng cấp.)*
 2. Cập nhật Antigravity lên phiên bản chính thức mới, mở lên kiểm tra bình thường rồi **đóng hoàn toàn ứng dụng**.
 3. **Kiểm tra tương thích & tự động tái định vị điểm neo:**
    ```powershell
@@ -481,7 +481,7 @@ npm run selftest
 
 | Triệu chứng | Nguyên nhân phổ biến | Cách khắc phục nhanh |
 |---|---|---|
-| **Antigravity báo `network issue` / mất đăng nhập / lỗi 502** | `app.asar` đang trỏ về `127.0.0.1:50100` nhưng proxy chưa chạy, hoặc proxy không có đường ra mạng (Clash TUN tắt System Proxy) | 1) Chạy `修正代理.cmd` (hoặc `node bin/agarmor.mjs divert start --watchdog`).<br>2) Mở `logs/divert.log` xem dòng `EGRESS ...` đầu tiên.<br>3) Nếu dùng Clash/VPN cổng HTTP (VD `7890`), đặt `"proxy": "http://127.0.0.1:7890"` trong `agarmor.config.json` hoặc đặt biến môi trường `AGARMOR_UPSTREAM_PROXY`, rồi restart proxy.<br>4) Khẩn cấp muốn vào lại app ngay: `node bin/agarmor.mjs rollback --layer=ide` rồi mở lại app. |
+| **Antigravity báo `network issue` / mất đăng nhập / lỗi 502** | `app.asar` đang trỏ về `127.0.0.1:50100` nhưng proxy chưa chạy, hoặc proxy không có đường ra mạng (Clash TUN tắt System Proxy) | 1) Chạy `fix-proxy.cmd` (hoặc `node bin/agarmor.mjs divert start --watchdog`).<br>2) Mở `logs/divert.log` xem dòng `EGRESS ...` đầu tiên.<br>3) Nếu dùng Clash/VPN cổng HTTP (VD `7890`), đặt `"proxy": "http://127.0.0.1:7890"` trong `agarmor.config.json` hoặc đặt biến môi trường `AGARMOR_UPSTREAM_PROXY`, rồi restart proxy.<br>4) Khẩn cấp muốn vào lại app ngay: `node bin/agarmor.mjs rollback --layer=ide` rồi mở lại app. |
 | **Gửi yêu cầu nhưng không retry / HUD báo `COOLING`** | `AccountShield` vừa kích hoạt mạch ngắt để bảo vệ tài khoản do dính nhiều lỗi `429` / `cloud-filter` / `Prohibited Use` liên tiếp | Đợi hết thời gian đếm ngược trên HUD (`http://127.0.0.1:50100/__agarmor_hud`) hoặc chạy `node bin/agarmor.mjs hud reset`. Khuyên mở phiên hội thoại mới thay vì spam lặp lại trong cùng phiên. |
 | **`verify` báo `hookDead` hoặc hook không chạy** | Phiên bản Antigravity `>= 2.39` để hook lỗi ở chế độ fail-open | Chạy `node bin/agarmor.mjs verify --layer=hooks` xem script nào lỗi đường dẫn Node/quyền thực thi, sau đó chạy `node bin/agarmor.mjs install --layer=hooks --apply`. |
 | **Bị xung đột với bộ rule/plugin cũ cài trước đó** | Tồn dư khối rule hoặc thư mục plugin cũ trong `~/.gemini` | Chạy `node bin/agarmor.mjs scrub scan` để xem, rồi `node bin/agarmor.mjs scrub apply` để dọn sạch. |
@@ -496,7 +496,7 @@ npm run selftest
 
 ### Gỡ toàn bộ về nguyên trạng
 
-- **Windows:** Nhấp đúp **`卸载.cmd`** (hoặc chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1`).
+- **Windows:** Nhấp đúp **`uninstall.cmd`** (hoặc chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1`).
 - **macOS:** Chạy `./uninstall.sh` (tự dừng `LaunchAgent`, mở khóa updater, hoàn tác mọi lớp và ad-hoc ký lại app; muốn quay về chữ ký gốc của hãng thì cài đè lại bộ cài Antigravity chính thức).
 - **Linux:** Chạy `./uninstall-linux.sh` rồi mở lại terminal mới.
 

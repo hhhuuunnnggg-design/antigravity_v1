@@ -1,44 +1,44 @@
-# Linux 支持说明（agy CLI + Linux 桌面端）
+# Hướng dẫn hỗ trợ Linux (`agy` CLI + Antigravity Desktop trên Linux)
 
-对应 Issue #18（Linux 下 `agy` CLI 与桌面端支持）。本移植不改动任何 Windows / macOS 既有行为，仅补齐 `process.platform === 'linux'` 分支与 Linux 一键安装/卸载脚本。
+Tương ứng với Issue #18 (hỗ trợ `agy` CLI và bản desktop trên Linux). Bản chuyển đổi này không thay đổi bất kỳ hành vi hiện có nào trên Windows / macOS, chỉ bổ sung nhánh `process.platform === 'linux'` cùng script cài đặt / gỡ cài đặt một chạm cho Linux.
 
-## 快速安装 / 卸载
+## Cài đặt / Gỡ cài đặt nhanh
 
-### A. 无头 Linux 服务器 / 仅用 `agy` CLI（推荐）
+### A. Máy chủ Linux không giao diện (headless) / Chỉ dùng `agy` CLI (khuyên dùng)
 
 ```bash
 chmod +x install-linux.sh uninstall-linux.sh
 ./install-linux.sh --cli-only
-source ~/.bashrc   # 或 source ~/.zshrc
-agy -p "自检"
+source ~/.bashrc   # hoặc source ~/.zshrc
+agy -p "tự kiểm"
 ```
 
-安装流程：
-1. 安装 L0 基线、L1 规则、L2 钩子、L6 `agy` CLI（自动发现 `~/.local/bin/agy.real`、`~/.gemini/bin/agy` 等 ELF 二进制，打等长判官补丁，落盘前跑 `--version` 活体自检，并往 shell rc 写入 `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AGY_CLI_DISABLE_AUTO_UPDATE=1`）。
-2. 自动优先注册 `systemd --user` 常驻服务（`~/.config/systemd/user/agarmor-divert.service`）；在 Docker 容器或 WSL 无 systemd 环境下自动降级为后台 `nohup` 进程（PID 记录于 `state/linux-divert.pid`）。
-3. 通过 `http://127.0.0.1:<port>/__agarmor_alive` 探活确认代理就绪。
+Quy trình cài đặt:
+1. Cài đặt L0 cấu hình nền (baseline), L1 quy tắc (rules), L2 hook và L6 `agy` CLI (tự động phát hiện tệp nhị phân ELF như `~/.local/bin/agy.real`, `~/.gemini/bin/agy`, áp dụng bản vá độ dài tương đương, chạy tự kiểm tra `--version` trước khi ghi xuống đĩa, và thêm `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AGY_CLI_DISABLE_AUTO_UPDATE=1` vào tệp cấu hình shell rc).
+2. Tự động ưu tiên đăng ký dịch vụ nền `systemd --user` (`~/.config/systemd/user/agarmor-divert.service`); trong môi trường container Docker hoặc WSL không có systemd sẽ tự hạ cấp sang chạy nền bằng `nohup` (lưu PID tại `state/linux-divert.pid`).
+3. Kiểm tra tình trạng sẵn sàng của proxy qua `http://127.0.0.1:<port>/__agarmor_alive`.
 
-### B. Linux 桌面端 Antigravity
+### B. Antigravity Desktop trên Linux
 
 ```bash
-./install-linux.sh                        # 自动探测 /opt/Antigravity、/usr/share/antigravity 等常见路径
-./install-linux.sh --app=/path/to/app     # 自定义解压或 AppImage 目录
+./install-linux.sh                        # Tự động dò các đường dẫn phổ biến như /opt/Antigravity, /usr/share/antigravity
+./install-linux.sh --app=/path/to/app     # Chỉ định thư mục giải nén hoặc AppImage tùy chỉnh
 ```
 
-卸载：
+Gỡ cài đặt:
 
 ```bash
 ./uninstall-linux.sh
 ```
 
-## 平台层改动清单
+## Danh sách thay đổi theo tầng nền tảng
 
-| 文件 | 改动 |
+| Tệp | Thay đổi |
 |---|---|
-| `src/util/platform.mjs` | 新增 `IS_LINUX` 与 `IS_POSIX` 常量 |
-| `src/util/paths.mjs` | 增加 Linux 常见宿主目录、ELF 路径 `resources/bin/language_server` 与 `detectHost` 检测 |
-| `src/util/hostfind.mjs` | 增加 Linux `pgrep` + `/proc/<pid>/exe` 进程回溯与常见安装目录探测 |
-| `src/layers/egress.mjs` | Linux 不再落入 Windows `reg.exe`，改为按 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` → GNOME `gsettings` → 直连优雅降级 |
-| `src/cli/app.mjs` | Linux 宿主可执行文件解析为 `antigravity` / `Antigravity` 而非 `.exe` |
-| `src/probe/alive.mjs` / `src/util/launch.mjs` / `src/cli/divert.mjs` / `src/layers/update.mjs` | 补齐 Linux `ss -ltnp` / `lsof` / `pgrep` / `pkill` / `spawn` 与 `chmod` / `/etc/hosts` 完整原生支持 |
-| `install-linux.sh` / `uninstall-linux.sh` / `.gitattributes` | 新增支持 `--cli-only` 与桌面端的 Linux 一键装卸脚本（`systemd --user` + `nohup` 双模式），并通过 `.gitattributes` 锁定 `*.sh` 为纯 LF |
+| `src/util/platform.mjs` | Thêm hằng số `IS_LINUX` và `IS_POSIX` |
+| `src/util/paths.mjs` | Bổ sung các thư mục cài đặt phổ biến trên Linux, đường dẫn nhị phân ELF `resources/bin/language_server` và phát hiện `detectHost` |
+| `src/util/hostfind.mjs` | Bổ sung truy ngược tiến trình Linux qua `pgrep` + `/proc/<pid>/exe` và dò tìm thư mục cài đặt phổ biến |
+| `src/layers/egress.mjs` | Trên Linux không rơi vào nhánh `reg.exe` của Windows mà chuyển sang chuỗi ưu tiên `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` → GNOME `gsettings` → kết nối trực tiếp |
+| `src/cli/app.mjs` | Phân giải tệp thực thi host trên Linux thành `antigravity` / `Antigravity` thay vì `.exe` |
+| `src/probe/alive.mjs` / `src/util/launch.mjs` / `src/cli/divert.mjs` / `src/layers/update.mjs` | Bổ sung hỗ trợ gốc đầy đủ trên Linux cho `ss -ltnp` / `lsof` / `pgrep` / `pkill` / `spawn`, `chmod` và `/etc/hosts` |
+| `install-linux.sh` / `uninstall-linux.sh` / `.gitattributes` | Thêm script cài/gỡ một chạm cho Linux hỗ trợ `--cli-only` và bản desktop (2 chế độ `systemd --user` + `nohup`), khóa `*.sh` ở định dạng thuần LF qua `.gitattributes` |

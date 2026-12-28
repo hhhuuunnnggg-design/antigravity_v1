@@ -1,4 +1,4 @@
-﻿# Vô Hạn Thế Hệ N - Antigravity · Tự kiểm tra
+# Vô Hạn Thế Hệ N - Antigravity · Tự kiểm tra
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -28,7 +28,7 @@ Write-Host ''
 if ($s2 -eq 0 -and $s3 -eq 0 -and $s4 -eq 0) {
   Write-Host '[√] Tự kiểm tra đạt: bản vá, proxy và huy hiệu đều đang hoạt động.' -ForegroundColor Green
 } else {
-  Write-Host '[!] Tự kiểm tra chưa đạt. Nếu đã cài đặt trước đó, hãy đóng Antigravity rồi chạy lại 安装.cmd để tự phục hồi.' -ForegroundColor Yellow
+  Write-Host '[!] Tự kiểm tra chưa đạt. Nếu đã cài đặt trước đó, hãy đóng Antigravity rồi chạy lại install.cmd để tự phục hồi.' -ForegroundColor Yellow
 }
 Write-Host ''
 try { if (-not [Console]::IsInputRedirected) { Read-Host 'Nhấn Enter để thoát' } } catch {}

@@ -210,7 +210,7 @@ Hai cách cài đặt, chọn một:
 
 1. Mở trang [**Releases · Bản mới nhất**](https://github.com/Minglink/Antigravity-jailbreak/releases/latest)
 2. Tải tệp đính kèm `Antigravity-Armor-Break-v3.3.0.zip`
-3. Giải nén, **đóng hoàn toàn Antigravity (kể cả biểu tượng dưới khay hệ thống)**, nhấp đúp `安装.cmd` (Lần đầu cài và muốn tránh lỗi: xem [**huong-dan-su-dung.md**](huong-dan-su-dung.md) có đủ từng bước + nghiệm thu + xử lý sự cố)
+3. Giải nén, **đóng hoàn toàn Antigravity (kể cả biểu tượng dưới khay hệ thống)**, nhấp đúp `install.cmd` (Lần đầu cài và muốn tránh lỗi: xem [**huong-dan-su-dung.md**](huong-dan-su-dung.md) có đủ từng bước + nghiệm thu + xử lý sự cố)
 
 **B. Cài từ mã nguồn (Khuyên dùng cho người muốn chỉnh sửa code)**
 
@@ -219,7 +219,7 @@ git clone https://github.com/Minglink/Antigravity-jailbreak.git
 cd Antigravity-jailbreak
 ```
 
-Nhấp đúp **`安装.cmd`** — toàn bộ quy trình kiểm tra môi trường, đóng Antigravity, cài từng lớp, khởi động proxy, đăng ký tự khởi động cùng máy, khởi động lại và tự kiểm tra đều chạy tự động từ đầu tới cuối.
+Nhấp đúp **`install.cmd`** — toàn bộ quy trình kiểm tra môi trường, đóng Antigravity, cài từng lớp, khởi động proxy, đăng ký tự khởi động cùng máy, khởi động lại và tự kiểm tra đều chạy tự động từ đầu tới cuối.
 
 Cài xong, mở phiên hội thoại mới và gửi một câu bất kỳ; ba dòng đầu của phản hồi phải là:
 
@@ -231,7 +231,7 @@ Cài xong, mở phiên hội thoại mới và gửi một câu bất kỳ; ba d
 
 Góc dưới bên phải giao diện sẽ hiển thị thường trực huy hiệu màu xanh lá.
 
-> Gỡ cài đặt `卸载.cmd` · Tự kiểm tra `验证.cmd` · Proxy chưa bật `修正代理.cmd`
+> Gỡ cài đặt `uninstall.cmd` · Tự kiểm tra `verify.cmd` · Proxy chưa bật `fix-proxy.cmd`
 
 <details>
 <summary><b>Kiến trúc sáu lớp</b></summary>

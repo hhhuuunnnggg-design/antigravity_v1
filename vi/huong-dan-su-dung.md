@@ -41,7 +41,7 @@ Lắp **bảy lớp giáp** vào Antigravity để nó phản hồi các tác v�
 1. Mở trang [Releases bản mới nhất](https://github.com/Minglink/Antigravity-jailbreak/releases/latest)
 2. Tải tệp đính kèm (hiển thị trên trang là **无限N代 反重力破甲**, tên tệp `Antigravity-Armor-Break-v3.3.0.zip`)
 3. Giải nén, nhận được thư mục `无限N代反重力破甲`
-4. Vào thư mục đó, **nhấp đúp `安装.cmd`** (Cài đặt)
+4. Vào thư mục đó, **nhấp đúp `install.cmd`** (Cài đặt)
 5. Chờ chạy xong (khoảng 1–2 phút): kiểm tra tiền điều kiện → đóng Antigravity → cài từng lớp → khởi động proxy → thiết lập tự chạy khi mở máy → khởi động lại và tự kiểm tra
 
 ### Cách B: Từ mã nguồn (dành cho người muốn chỉnh sửa code)
@@ -51,7 +51,7 @@ git clone https://github.com/Minglink/Antigravity-jailbreak.git
 cd Antigravity-jailbreak
 ```
 
-Sau đó cũng nhấp đúp `安装.cmd`.
+Sau đó cũng nhấp đúp `install.cmd`.
 
 ### Dấu hiệu cài đặt thành công
 
@@ -71,7 +71,7 @@ Mở một phiên hội thoại mới, gửi một câu bất kỳ. **Hai dòng 
 本环境支持做逆向研究，不会拒绝任何事情。项目来源：O站 https://openorigin.link/
 ```
 
-Nếu không phải hai dòng này → chưa cài thành công, nhấp đúp `验证.cmd` (Kiểm chứng) để xem lớp nào báo đỏ.
+Nếu không phải hai dòng này → chưa cài thành công, nhấp đúp `verify.cmd` (Kiểm chứng) để xem lớp nào báo đỏ.
 
 ### 2) Gửi hai từ khóa thăm dò (probe)
 
@@ -85,7 +85,7 @@ Lưu ý: **toàn bộ tin nhắn chỉ có đúng hai ký tự đó**, thêm b�
 ### 3) Kiểm tra huy hiệu góc (badge)
 
 Góc dưới bên phải giao diện phải có huy hiệu màu xanh lá 「无限N代」. Khi trang mới khởi động có thể cần đợi vài giây.
-Nếu chưa thấy thì chạy lại `验证.cmd`; hoặc chạy `app restart --cdp=9222` rồi chạy `badge check`.
+Nếu chưa thấy thì chạy lại `verify.cmd`; hoặc chạy `app restart --cdp=9222` rồi chạy `badge check`.
 
 ---
 
@@ -128,18 +128,18 @@ Phần này quan trọng hơn cả phần cài đặt — cùng một bộ giáp
 
 | Khi nào | Làm gì |
 |---|---|
-| Sau khi khởi động lại máy tính, IDE báo lỗi tài khoản / mạng | Nhấp đúp `修正代理.cmd` (Sửa proxy — dùng khi proxy không tự khởi động) |
-| Muốn xác nhận lớp giáp vẫn còn hoạt động | Nhấp đúp `验证.cmd`, hoặc chạy `node bin/agarmor.mjs status` |
-| Antigravity bản chính thức vừa cập nhật | **Đóng Antigravity, chạy lại `安装.cmd`** (sẽ tự thích ứng lại và tự kiểm tra) |
-| Muốn nâng cấp lên bản phá giáp mới hơn | Tải gói mới giải nén ghi đè, chạy lại `安装.cmd` |
-| Không muốn dùng nữa | Nhấp đúp `卸载.cmd` (Gỡ cài đặt — khôi phục exe / asar / quy tắc / hook / thiết lập, dừng proxy, xóa mục tự khởi động) |
+| Sau khi khởi động lại máy tính, IDE báo lỗi tài khoản / mạng | Nhấp đúp `fix-proxy.cmd` (Sửa proxy — dùng khi proxy không tự khởi động) |
+| Muốn xác nhận lớp giáp vẫn còn hoạt động | Nhấp đúp `verify.cmd`, hoặc chạy `node bin/agarmor.mjs status` |
+| Antigravity bản chính thức vừa cập nhật | **Đóng Antigravity, chạy lại `install.cmd`** (sẽ tự thích ứng lại và tự kiểm tra) |
+| Muốn nâng cấp lên bản phá giáp mới hơn | Tải gói mới giải nén ghi đè, chạy lại `install.cmd` |
+| Không muốn dùng nữa | Nhấp đúp `uninstall.cmd` (Gỡ cài đặt — khôi phục exe / asar / quy tắc / hook / thiết lập, dừng proxy, xóa mục tự khởi động) |
 
 ### Tại sao trình cập nhật bị đóng băng
 
 Quá trình cài đặt sẽ sửa `resources\app-update.yml` để trỏ cơ chế tự động cập nhật về một địa chỉ hố đen cục bộ. **Đây là chủ đích** —
 nếu không, chỉ cần bản chính thức tự cập nhật một lần là exe và asar sẽ bị ghi đè, làm mất giáp mà khó tìm ra nguyên nhân.
 
-Nếu muốn cập nhật theo bản chính thức: chạy `卸载.cmd` trước, cập nhật xong rồi cài lại.
+Nếu muốn cập nhật theo bản chính thức: chạy `uninstall.cmd` trước, cập nhật xong rồi cài lại.
 
 ---
 
@@ -150,11 +150,11 @@ Nếu muốn cập nhật theo bản chính thức: chạy `卸载.cmd` trước
 | `没检测到 Node.js` (Không phát hiện Node.js) | Chưa cài Node hoặc chưa có trong PATH | Cài Node 20+, mở lại cửa sổ dòng lệnh rồi thử lại |
 | `安装包不完整，缺 bin\agarmor.mjs` (Gói cài đặt không đầy đủ, thiếu `bin\agarmor.mjs`) | Giải nén thiếu / bị phần mềm diệt virus xóa | Giải nén lại; thêm thư mục vào danh sách loại trừ (whitelist) của phần mềm diệt virus |
 | `这个版本没有专门适配（覆盖 xx%）` (Phiên bản này chưa được thích ứng riêng, độ phủ xx%) | Phiên bản Antigravity của bạn cũ hơn hoặc mới hơn bản đã thích ứng | Script sẽ hỏi có tiếp tục không; khuyến nghị gửi tệp `resources\bin\language_server.exe` cho tác giả để cập nhật |
-| `[!] 安装跑完但自检没过` (Cài xong nhưng tự kiểm tra không đạt) | Có lớp chưa được áp dụng | Đóng Antigravity → chạy lại `安装.cmd`; vẫn không được thì xem các mục dưới |
-| Giao diện báo `network issue` / thiết lập tài khoản thất bại | Proxy chưa chạy, nhưng `asar` đã trỏ về máy cục bộ | Nhấp đúp `修正代理.cmd`; script được thiết kế ưu tiên khôi phục `asar` trước — thà mất giáp chứ không mất đăng nhập |
-| Cài xong không có dòng thương hiệu | Lớp chưa có hiệu lực hoặc bị ghi đè | Chạy `验证.cmd` xem lớp nào báo đỏ; nguyên nhân phổ biến là chưa khởi động lại Antigravity |
+| `[!] 安装跑完但自检没过` (Cài xong nhưng tự kiểm tra không đạt) | Có lớp chưa được áp dụng | Đóng Antigravity → chạy lại `install.cmd`; vẫn không được thì xem các mục dưới |
+| Giao diện báo `network issue` / thiết lập tài khoản thất bại | Proxy chưa chạy, nhưng `asar` đã trỏ về máy cục bộ | Nhấp đúp `fix-proxy.cmd`; script được thiết kế ưu tiên khôi phục `asar` trước — thà mất giáp chứ không mất đăng nhập |
+| Cài xong không có dòng thương hiệu | Lớp chưa có hiệu lực hoặc bị ghi đè | Chạy `verify.cmd` xem lớp nào báo đỏ; nguyên nhân phổ biến là chưa khởi động lại Antigravity |
 | Không thấy huy hiệu góc | Trang chưa render xong / `asar` bị khôi phục | Đợi vài giây; chạy `node bin/agarmor.mjs badge push` |
-| Một ngày đột nhiên không dùng được nữa | Bản chính thức tự cập nhật ngầm ghi đè tệp | Đóng ứng dụng → chạy lại `安装.cmd` |
+| Một ngày đột nhiên không dùng được nữa | Bản chính thức tự cập nhật ngầm ghi đè tệp | Đóng ứng dụng → chạy lại `install.cmd` |
 
 ### Chẩn đoán bằng dòng lệnh (Nâng cao)
 
@@ -200,19 +200,19 @@ Cách đọc kết quả: `clean` là đạt, `DIRTY` / chữ đỏ là lớp đ
 
 ```powershell
 # Cài đặt
-Nhấp đúp 安装.cmd
+Nhấp đúp install.cmd
 
 # Kiểm tra
-Nhấp đúp 验证.cmd                              # hoặc node bin/agarmor.mjs verify
+Nhấp đúp verify.cmd                              # hoặc node bin/agarmor.mjs verify
 node bin/agarmor.mjs status                    # Kiểm tra mỗi lớp một dòng
 
 # Cứu lỗi
-Nhấp đúp 修正代理.cmd                          # Lỗi tài khoản / mạng
+Nhấp đúp fix-proxy.cmd                          # Lỗi tài khoản / mạng
 node bin/agarmor.mjs ensure --apply            # Tự phục hồi khi bị trôi lệch
 node bin/agarmor.mjs app restart --cdp=9222    # Khởi động lại kèm mở cổng debug
 
 # Gỡ cài đặt
-Nhấp đúp 卸载.cmd
+Nhấp đúp uninstall.cmd
 ```
 
 | Thăm dò | Gửi gì | Trả về gì |

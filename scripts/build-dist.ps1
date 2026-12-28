@@ -1,4 +1,4 @@
-﻿# 无限N代反重力破甲 · 发布包构建（带自检，出错不放行）
+# 无限N代反重力破甲 · 发布包构建（带自检，出错不放行）
 #
 # 历史事故：robocopy 的 /XD state logs 匹配的是"任意层级的同名目录"，
 # 于是把源码目录 src\state\ 整块排除了 —— 用户装到一半就报
@@ -75,7 +75,7 @@ $mustHave = @('src\state', 'src\cli', 'src\layers', 'src\host', 'src\probe', 'sr
               'assets\hooks', 'assets\frames', 'profiles\hosts', 'bin', 'tests',
               'install.ps1', 'install.sh', 'uninstall.sh', 'start-proxy.sh', 'MACOS.md',
               'install-linux.sh', 'uninstall-linux.sh', 'LINUX.md',
-              '安装.cmd', '卸载.cmd', '验证.cmd', 'agarmor.config.json')
+              'install.cmd', 'uninstall.cmd', 'verify.cmd', 'fix-proxy.cmd', 'agarmor.config.json')
 foreach ($p in $mustHave) {
   if (-not (Test-Path (Join-Path $Stage "$Name\$p"))) { throw "关键路径缺失：$p" }
 }
@@ -83,7 +83,7 @@ Say '关键路径：全部在位' 'Green'
 
 # ── 2.5) .ps1 必须带 UTF-8 BOM ───────────────────────────
 # Windows PowerShell 5.1 读无 BOM 的 UTF-8 会按 ANSI/GBK 解，中文变乱码并直接语法报错。
-# 安装入口是 安装.cmd → powershell -File install.ps1，所以 install.ps1 一旦丢 BOM，
+# 安装入口是 install.cmd → powershell -File install.ps1，所以 install.ps1 一旦丢 BOM，
 # 用户双击就是一片 ParserError（v3.1.1 实测踩到）。在打包阶段强制补回来并断言。
 $ps1 = @(Get-ChildItem (Join-Path $Stage $Name) -Recurse -File -Filter *.ps1)
 $fixedBom = 0

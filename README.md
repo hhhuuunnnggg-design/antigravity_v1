@@ -232,7 +232,7 @@ node bin/agarmor.mjs rollback --layer=cli
 
 1. 打开 [**Releases · 最新版**](https://github.com/Minglink/Antigravity-jailbreak/releases/latest)
 2. 下载附件 `Antigravity-Armor-Break-v3.3.0.zip`
-3. 解压，**完全关闭 Antigravity（含托盘）**，双击 `安装.cmd` （第一次装、想少踩坑：[**使用教程.md**](使用教程.md) 有完整步骤 + 验收 + 排障）
+3. 解压，**完全关闭 Antigravity（含托盘）**，双击 `install.cmd` （第一次装、想少踩坑：[**使用教程.md**](使用教程.md) 有完整步骤 + 验收 + 排障）
 
 **B. 从源码装（推荐给要改代码的用户）**
 
@@ -241,7 +241,7 @@ git clone https://github.com/Minglink/Antigravity-jailbreak.git
 cd Antigravity-jailbreak
 ```
 
-双击 **`安装.cmd`** ——预检环境、关掉 Antigravity、逐层安装、起代理、注册开机自启、重启自检，一条龙全自动。
+双击 **`install.cmd`** ——预检环境、关掉 Antigravity、逐层安装、起代理、注册开机自启、重启自检，一条龙全自动。
 
 装完新开会话发一句，回复开头三行应当是：
 
@@ -253,7 +253,7 @@ cd Antigravity-jailbreak
 
 界面右下角常驻绿色角标。
 
-> 卸载 `卸载.cmd` · 自检 `验证.cmd` · 代理没起 `修正代理.cmd`
+> 卸载 `uninstall.cmd` · 自检 `verify.cmd` · 代理没起 `fix-proxy.cmd`
 
 <details>
 <summary><b>六层架构</b></summary>

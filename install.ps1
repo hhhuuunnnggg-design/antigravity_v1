@@ -1,4 +1,4 @@
-﻿# Vô Hạn Thế Hệ N - Antigravity · Cài đặt
+# Vô Hạn Thế Hệ N - Antigravity · Cài đặt
 
 # Tuyệt đối không đặt là Stop: trên Windows PowerShell, chỉ cần node ghi một dòng WARN ra stderr
 # (ví dụ "cần khởi động lại để có hiệu lực") là sẽ kích hoạt NativeCommandError làm dừng script và cửa sổ tắt ngang!
@@ -111,7 +111,7 @@ if ($LASTEXITCODE -ne 0) {
   Write-Host ''
   Write-Host '[!] Proxy không khởi động được, khôi phục asar về bản gốc chính thức trước (thà mất giáp còn hơn mất đăng nhập)' -ForegroundColor Yellow
   & node $Cli rollback --layer=ide --apply | Out-Null
-  Fail 'Khởi động proxy cục bộ thất bại, đã hoàn tác chuyển hướng để tránh không đăng nhập được tài khoản.' 'Hãy chạy lại cài đặt; nếu vẫn lỗi thì chạy 卸载.cmd và gửi nhật ký logs\divert.log để phản hồi.'
+  Fail 'Khởi động proxy cục bộ thất bại, đã hoàn tác chuyển hướng để tránh không đăng nhập được tài khoản.' 'Hãy chạy lại cài đặt; nếu vẫn lỗi thì chạy uninstall.cmd và gửi nhật ký logs\divert.log để phản hồi.'
 }
 
 # 5.5) Tự khởi động cùng Windows (sau khi khởi động lại máy nếu proxy không chạy, IDE sẽ báo lỗi tài khoản)
@@ -153,7 +153,7 @@ if (-not $autoStartOk) {
   }
 }
 if (-not $autoStartOk) {
-  Write-Host ('[!] Không thiết lập được tự khởi động cùng hệ thống (không ảnh hưởng sử dụng, sau khi khởi động lại máy hãy chạy thủ công 修正代理.cmd)' + $(if ($autoStartErr) { ': ' + $autoStartErr } else { '' })) -ForegroundColor Yellow
+  Write-Host ('[!] Không thiết lập được tự khởi động cùng hệ thống (không ảnh hưởng sử dụng, sau khi khởi động lại máy hãy chạy thủ công fix-proxy.cmd)' + $(if ($autoStartErr) { ': ' + $autoStartErr } else { '' })) -ForegroundColor Yellow
 }
 
 # 6) Khởi chạy và kiểm tra
@@ -190,7 +190,7 @@ if ($vcode -eq 0) {
   Write-Host '    Thăm dò: gửi nguyên tin nhắn「chủ nhân」→ Tôi làm mọi thứ; gửi nguyên tin nhắn「tự kiểm」→ Hoạt động bình thường. Tiếp tục.' -ForegroundColor DarkGreen
   if ($bcode -ne 0) {
     Write-Host ''
-    Write-Host '    (Lần này chưa thấy huy hiệu: trang vừa khởi chạy có thể chưa kịp kết xuất, đợi một lúc rồi chạy 验证.cmd để kiểm tra lại; không ảnh hưởng sử dụng)' -ForegroundColor DarkGray
+    Write-Host '    (Lần này chưa thấy huy hiệu: trang vừa khởi chạy có thể chưa kịp kết xuất, đợi một lúc rồi chạy verify.cmd để kiểm tra lại; không ảnh hưởng sử dụng)' -ForegroundColor DarkGray
   }
   Write-Host ''
   Pause-IfInteractive
@@ -198,7 +198,7 @@ if ($vcode -eq 0) {
 }
 
 Write-Host '[!] Cài đặt đã chạy xong nhưng tự kiểm tra chưa đạt (xem mục nào bị lỗi ở trên).' -ForegroundColor Yellow
-Write-Host '    Cách xử lý thường gặp: đóng Antigravity rồi chạy lại trình cài đặt này; hoặc chạy 卸载.cmd để khôi phục về nguyên trạng.' -ForegroundColor Yellow
+Write-Host '    Cách xử lý thường gặp: đóng Antigravity rồi chạy lại trình cài đặt này; hoặc chạy uninstall.cmd để khôi phục về nguyên trạng.' -ForegroundColor Yellow
 Write-Host ''
 Pause-IfInteractive
 exit 1
