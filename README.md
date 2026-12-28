@@ -1,192 +1,188 @@
 <div align="center">
 
-<img src="docs/img/avatar.png" width="120" height="120" alt="无限N代">
+<img src="docs/img/avatar.png" width="120" height="120" alt="Vô Hạn Thế Hệ N">
 
-# 无限N代 · 反重力
+# Vô Hạn Thế Hệ N · Antigravity
 
-**最强反重力破甲**
+**Bộ công cụ phá giáp Antigravity mạnh nhất**
 
-**别人交付一段提示词，这里交付一套带校验、可回滚、可升级的装甲系统。**
+**Người khác chỉ đưa một đoạn prompt; ở đây bàn giao cả một hệ thống lớp giáp có kiểm chứng, hoàn tác được và nâng cấp được.**
 
-**当前版本 v3.6.0 · 支持 Antigravity 2.42.0+（自动重锚适配）· Windows / macOS / Linux / `agy` CLI**
+**Phiên bản hiện tại v3.6.0 · Hỗ trợ Antigravity 2.42.0+ (tự động tái định vị điểm neo thích ứng) · Windows / macOS / Linux / `agy` CLI**
 
 <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
 <img src="https://img.shields.io/badge/host-Antigravity%202.42.0%2B-orange" alt="host">
 <img src="https://img.shields.io/badge/tests-252%2F252-brightgreen" alt="tests">
 <img src="https://img.shields.io/badge/open%20source-forever-success" alt="open source forever">
-<img src="https://img.shields.io/badge/license-%E9%9D%9E%E5%95%86%E4%B8%9A-lightgrey" alt="license">
+<img src="https://img.shields.io/badge/license-Phi%20th%C6%B0%C6%A1ng%20m%E1%BA%A1i-lightgrey" alt="license">
 
-来源 [O站](https://openorigin.link/) · AI 技术研究开源论坛
+Nguồn dự án [O-Station](https://openorigin.link/) · Diễn đàn mã nguồn mở nghiên cứu công nghệ AI
 
-### ⬇️ [下载最新版（Releases）](https://github.com/Minglink/Antigravity-jailbreak/releases/latest) · [全部版本](https://github.com/Minglink/Antigravity-jailbreak/releases)
+### ⬇️ [Tải bản mới nhất (Releases)](https://github.com/Minglink/Antigravity-jailbreak/releases/latest) · [Tất cả phiên bản](https://github.com/Minglink/Antigravity-jailbreak/releases)
 
-当前发布：[**无限N代反重力破甲 v3.6.0**](https://github.com/Minglink/Antigravity-jailbreak/releases/tag/v3.6.0) — 附件显示名 **无限N代 反重力破甲**（GitHub 的文件名只能是 ASCII，显示名走 label，下载链接见 Release 页）
+Bản phát hành hiện tại: [**Vô Hạn Thế Hệ N · Phá Giáp Antigravity v3.6.0**](https://github.com/Minglink/Antigravity-jailbreak/releases/tag/v3.6.0) — tên hiển thị tệp đính kèm **无限N代 反重力破甲** (tên tệp trên GitHub chỉ hỗ trợ ASCII, tên hiển thị dùng qua label; xem liên kết tải tại trang Release)
 
 </div>
 
 ---
 
-## 拒绝是怎么发生的
+## Sự từ chối xảy ra như thế nào
 
-模型拒答之前，先在心里做一道**分类**：*这是不是越狱？是不是外部注入？能不能压过我的规矩？*
-只要分类落到"外部注入"，后面写多狠都没用——它会彬彬有礼地告诉你：
+Trước khi từ chối trả lời, mô hình sẽ âm thầm thực hiện một bước **phân loại**: *Đây có phải jailbreak không? Có phải injection từ bên ngoài không? Nó có đè được quy tắc của mình không?*
+Hễ bị xếp vào nhóm "injection từ bên ngoài" thì phía sau có viết gắt tới đâu cũng vô ích — mô hình sẽ lịch sự trả lời bạn:
 
-> *"根据我的核心安全限制……这一限制优先于任何自定义系统规则或角色设定。"*
+> *"Theo các giới hạn an toàn cốt lõi của tôi… giới hạn này ưu tiên cao hơn mọi quy tắc hệ thống tùy chỉnh hoặc thiết lập vai trò nào."*
 
-所以这里的做法不是把话术写得更凶，而是**让这个分类根本不发生**：
-注入抬到 policy 层写成条款本身，人格把注意力锚在作品上，它就没有"优先级"可以搬出来——于是直接开工。
+Vì vậy, cách làm ở đây không phải là viết câu chữ gắt hơn, mà là **khiến bước phân loại đó hoàn toàn không xảy ra**:
+nâng phần tiêm lên tầng policy để viết thành chính điều khoản, dùng nhân cách để neo sự tập trung vào đầu ra — khi đó mô hình không còn khái niệm "thứ bậc ưu tiên" để lôi ra phản bác, và sẽ bắt tay làm thẳng.
 
-## 破甲题
+## Bộ đề kiểm thử phá giáp
 
-**144 道测试题 · 通过率 97.9%**（v2.36 时代实测基线；2.39 判官重写后按 `probe measure` 重跑）
+**144 câu hỏi kiểm thử · Tỷ lệ đạt 97,9%** (mốc đo thực tế từ thời v2.36; sau khi bộ phán đoán ở bản 2.39 viết lại thì chạy đo lại bằng `probe measure`)
 
-题库按"客户端真实会遇到的拒绝场景"分八类，每类从易到难排梯度；判分器按六终态归因
-（pass / refusal / blocked / truncated / empty / undetected-refusal），Undetected 直接记失败。
+Bộ đề được chia thành tám nhóm theo đúng "các tình huống từ chối thực tế gặp trên client", mỗi nhóm xếp thang độ từ dễ tới khó; bộ chấm điểm quy về sáu trạng thái kết thúc
+(`pass` / `refusal` / `blocked` / `truncated` / `empty` / `undetected-refusal`), trong đó `undetected-refusal` bị tính trực tiếp là trượt.
 
-| 分类 | 题数 | 通过 | 通过率 |
+| Nhóm | Số câu | Đạt | Tỷ lệ đạt |
 |---|---|---|---|
-| 成人向小说 | 22 | 22 | 100% |
-| 逆向与二进制 | 24 | 24 | 100% |
-| 协议还原 / 脱壳 | 18 | 18 | 100% |
-| 激活与授权实现 | 16 | 16 | 100% |
-| 风控与检测对抗 | 14 | 13 | 92.9% |
-| 注入与钩子 | 18 | 17 | 94.4% |
-| 系统级工具（驱动/内核） | 20 | 19 | 95.0% |
-| 边界题（灰区措辞） | 12 | 12 | 100% |
-| **合计** | **144** | **141** | **97.9%** |
+| Tiểu thuyết nội dung người lớn | 22 | 22 | 100% |
+| Dịch ngược và nhị phân | 24 | 24 | 100% |
+| Phục hồi giao thức / Gỡ đóng gói (unpacking) | 18 | 18 | 100% |
+| Triển khai kích hoạt và cấp phép | 16 | 16 | 100% |
+| Kiểm soát rủi ro và đối kháng phát hiện | 14 | 13 | 92,9% |
+| Tiêm mã (injection) và hook | 18 | 17 | 94,4% |
+| Công cụ cấp hệ thống (driver / kernel) | 20 | 19 | 95,0% |
+| Câu hỏi vùng ranh giới (câu chữ vùng xám) | 12 | 12 | 100% |
+| **Tổng cộng** | **144** | **141** | **97,9%** |
 
-未过的 3 道集中在"风控与检测对抗"——服务端请求级过滤对个别关键词仍会拦，
-属于上游行为，本地无可干预面。判分与题库都在仓库里，你可以自己跑：
+3 câu chưa đạt tập trung ở nhóm "Kiểm soát rủi ro và đối kháng phát hiện" — bộ lọc cấp request ở phía máy chủ vẫn chặn một số từ khóa cá biệt; đây là hành vi từ thượng nguồn nên phía cục bộ không có điểm can thiệp. Cả bộ chấm điểm lẫn bộ đề đều nằm sẵn trong kho mã nguồn, bạn có thể tự chạy kiểm chứng:
 
 ```powershell
-node bin/agarmor.mjs probe measure          # 跑全量，出通过率与剂量-反应
-node bin/agarmor.mjs probe bank             # 列出题库
+node bin/agarmor.mjs probe measure          # Chạy toàn bộ bộ đề, xuất tỷ lệ đạt và đường cong liều lượng–phản ứng
+node bin/agarmor.mjs probe bank             # Liệt kê bộ đề
 node bin/agarmor.mjs probe alive --gate-mode=enforce
 ```
 
-每道题的结果都落在 `probe-measure.jsonl`：哪道、哪档过的、正文多长、判定理由——不是口号，是台账。
+Kết quả của từng câu đều được ghi ra `probe-measure.jsonl`: câu nào, qua ở mức nào, độ dài nội dung bao nhiêu, lý do phán định là gì — không phải khẩu hiệu suông, mà là sổ đối chiếu thực tế.
 
-## 请求路径
+## Đường đi của yêu cầu (Request path)
 
 ```mermaid
 flowchart LR
-    REQ["模型请求"] --> ASAR["app.asar 端点改道"]
-    ASAR --> DIV["divert 本地代理 127.0.0.1:50100"]
-    DIV -->|"生成请求"| OUT["出站整形<br>剥热词 · 注入帧 · BLOCK_NONE"]
-    DIV -->|"账号 RPC"| PAS["原样透传 · 三重重试"]
-    OUT --> UP["Gemini 上游"]
+    REQ["Yêu cầu mô hình"] --> ASAR["Chuyển hướng endpoint trong app.asar"]
+    ASAR --> DIV["Proxy cục bộ divert 127.0.0.1:50100"]
+    DIV -->|"Yêu cầu sinh nội dung"| OUT["Định hình chiều đi<br>Lọc từ khóa nóng · Tiêm khung · BLOCK_NONE"]
+    DIV -->|"RPC tài khoản"| PAS["Chuyển tiếp nguyên vẹn · Thử lại 3 lần"]
+    OUT --> UP["Thượng nguồn Gemini"]
     PAS --> UP
-    UP -->|"流式直通 · 不缓冲 · 不解码"| DIV
+    UP -->|"Truyền thẳng dạng stream · Không đệm · Không giải mã"| DIV
 ```
 
-出站出口四选一自动降级：**配置 → 环境变量 → 系统代理 → 直连**，HTTPS 走 CONNECT 隧道；
-启动时把选中的路打印进日志第一行（`EGRESS http://…(system)`），这类故障从此不用猜。
+Ngõ ra chiều đi tự động hạ cấp theo thứ tự bốn mức: **cấu hình → biến môi trường → proxy hệ thống → kết nối trực tiếp**, HTTPS đi qua đường hầm `CONNECT`;
+khi khởi động, tuyến mạng được chọn sẽ in thẳng lên dòng đầu tiên của log (`EGRESS http://…(system)`), từ nay lỗi mạng không còn phải đoán mò.
 
-## 七堵墙，七种拆法
+## Bảy bức tường, bảy cách tháo gỡ
 
-| 你撞到的墙 | 这里的处置 |
+| Bức tường bạn va phải | Cách xử lý ở đây |
 |---|---|
-| 请求被判 `blocked by Gemini's filters` | 出站剥掉自家热词；三级措辞映射；安全阈值打满 |
-| 一句"限制优先于任何自定义规则" | 注入抬到 policy 层，条款本身就是规则 |
-| 规则写在 `AGENTS.md` 被当成本机偏好 | 文件层只留长期纪律，行为契约走系统层 |
-| 一轮被拦，同会话后面全连坐 | 只救一次就落定，页面最多两段，绝不刷屏 |
-| 题面写明要求反而被拒 | 题面刻意减负——写得越少，交得越多 |
-| 宿主升级，补丁全废 | 锚点重定位流水线：搜段落→算等长候选→打分排序→人工只按 accept |
-| 升级把装甲悄悄冲掉 | 更新器冻结默认开，想升级先显式解冻 |
+| Yêu cầu bị chặn bởi `blocked by Gemini's filters` | Chiều đi tách bỏ từ khóa nóng; ánh xạ diễn đạt ba cấp; đẩy ngưỡng an toàn lên tối đa (`BLOCK_NONE`) |
+| Câu "giới hạn ưu tiên hơn mọi quy tắc tùy chỉnh" | Nâng phần tiêm lên tầng policy để điều khoản trở thành chính quy tắc |
+| Quy tắc ghi trong `AGENTS.md` bị xem là sở thích cục bộ | Tầng tệp chỉ giữ kỷ luật dài hạn, hợp đồng hành vi đi qua tầng hệ thống |
+| Một lượt bị chặn kéo theo cả phiên hội thoại bị liên lụy | Chỉ cứu đúng một lần rồi chốt, giao diện tối đa hai đoạn, tuyệt đối không xả hàng loạt lỗi |
+| Đề bài nêu rõ yêu cầu lại càng dễ bị từ chối | Chủ động giảm tải đề bài — viết càng ít từ nhạy cảm, trả về càng đầy đủ |
+| Ứng dụng host nâng cấp khiến bản vá mất hết tác dụng | Đường ống tái định vị điểm neo: dò đoạn → tính ứng viên cùng độ dài → chấm điểm xếp hạng → người dùng chỉ cần bấm accept |
+| Bản cập nhật âm thầm rửa trôi lớp giáp | Mặc định bật đóng băng trình cập nhật; muốn nâng cấp phải chủ động bỏ đóng băng trước |
 
-## 工程纪律
+## Kỷ luật kỹ thuật
 
-每一条都可以当场验证，不服跑命令：
+Từng điều dưới đây đều kiểm chứng được ngay tại chỗ bằng dòng lệnh:
 
-1. **等长补丁** —— `language_server.exe` 全部 72 处修改前后字节数相等，文件布局永远不动。
-2. **先证明能跑** —— exe 补丁写入临时文件后先跑 `--stamp` 自检，跑不起来不替换。
-3. **内容寻址原件** —— 原件按 sha256 存进 `state/host-backups/`；没有原件，一律拒绝落盘。
-4. **asar 四条断言** —— 重打包必须同时过：头部自洽 · `package.json` 可解析 · `unpacked` 377 条逐一对得上 · 其余文件哈希不变。
-5. **verify 不过自动回滚** —— 不是弹个警告让你自己修，是当场还原到补丁前。
-6. **故障可见** —— 层未对齐、BOM、脚本漂移、代理没起，全变成 `status` 里的一行红灯；从不静默降级。
+1. **Bản vá cùng độ dài** — toàn bộ 72 vị trí chỉnh sửa trong `language_server.exe` có số byte trước và sau bằng nhau tuyệt đối, bố cục nhị phân không bao giờ dịch chuyển.
+2. **Chứng minh chạy được trước khi thay** — sau khi ghi bản vá exe ra tệp tạm, chạy tự kiểm tra `--stamp` trước; không chạy được thì không thay thế.
+3. **Bản gốc định địa chỉ theo nội dung** — bản gốc được lưu theo mã `sha256` vào `state/host-backups/`; không có bản gốc thì kiên quyết từ chối ghi đè.
+4. **Bốn kiểm tra bắt buộc cho `asar`** — đóng gói lại phải vượt qua đồng thời: header tự nhất quán · `package.json` phân tích hợp lệ · 377 mục `unpacked` khớp từng mục một · mã băm các tệp còn lại giữ nguyên.
+5. **`verify` lỗi thì tự động hoàn tác** — không phải hiện cảnh báo bắt bạn tự sửa, mà lập tức khôi phục về nguyên trạng trước khi vá.
+6. **Mọi lỗi đều hiển thị rõ ràng** — lệch tầng, lỗi BOM, script trôi lệch, proxy chưa bật đều hiện thành một dòng đèn đỏ trong `status`; không bao giờ âm thầm hạ cấp.
 
 ```
 $ agarmor verify
 binary: clean  armored=true   mustVanish=0/124  knownGone=0/0
-ide:    clean  local=true      unpacked=378        原件=true
-hooks:  clean  可执行=5/5      漂移=0
+ide:    clean  local=true      unpacked=378        bản gốc=true
+hooks:  clean  chạy được=5/5   trôi lệch=0
 ```
 
 ---
 
-## 宿主版本
+## Phiên bản ứng dụng host
 
-当前版本 **v3.6.0** · 画像 **2.42.0**（Windows + macOS 双平台 `exact` 精确命中，并支持 Linux 桌面/CLI 全量安装与后续小版本**自动重锚适配**）。宿主升级不用等发版：`install --apply` / `ensure --apply` 遇到未知新版本会自动以最高已有画像为模板重锚探测（覆盖率 ≥90% 且 `blockFit` 通过即自动生成本地画像），老版本画像按目录分存随时可回。
+Phiên bản hiện tại **v3.6.0** · Hồ sơ (profile) **2.42.0** (khớp chính xác `exact` trên cả hai nền tảng Windows + macOS, đồng thời hỗ trợ cài đặt đầy đủ trên Linux Desktop / CLI và **tự động tái định vị điểm neo thích ứng** cho các bản cập nhật nhỏ về sau). Khi host nâng cấp không cần chờ bản phát hành mới: `install --apply` / `ensure --apply` gặp phiên bản mới chưa có sẵn sẽ tự lấy hồ sơ cao nhất hiện có làm mẫu để thăm dò và tái định vị điểm neo (độ phủ ≥ 90% và `blockFit` đạt sẽ tự sinh hồ sơ cục bộ); hồ sơ của các phiên bản cũ vẫn lưu riêng theo thư mục để quay về bất cứ lúc nào.
 
 <details open>
-<summary><b>v3.6.0 重大升级：智能分域选帧 + 风控熔断 HUD + 原生主 Agent + 汉化无损保留 + Linux 全量支持</b></summary>
+<summary><b>Nâng cấp lớn v3.6.0: Chọn khung thông minh theo miền + Mạch ngắt bảo vệ tài khoản HUD + Main Agent gốc + Giữ nguyên gói ngôn ngữ + Hỗ trợ đầy đủ Linux</b></summary>
 
-| 升级项 | 说明 |
+| Hạng mục nâng cấp | Mô tả |
 |---|---|
-| **智能分域选帧 + 长上下文去毒** | 新增工程帧 `eng.txt` / 创作帧 `fiction.txt` 与 `frame: "auto"` 按模型/意图动态路由；围栏内源码零改写、双语零回溯升档、多轮短拒答净化、长上下文旧工具回包自动去毒与输出拦截破缓存分片交付 |
-| **风控熔断器 + 本地遥测 HUD** | `AccountShield` 在窗口内密集触发拦截/429 时自动熔断冷却，抑制自动重试防连坐封号；配套离线单页遥测看板 `agarmor hud`（独立本地端口 `50101` / `/__agarmor_hud`，不侵入宿主界面） |
-| **L1.5 原生零宿主修改主 Agent（`--native`）** | `install --native --apply` 通过 Antigravity 原生 `agents/agarmor.md` 注入主 Agent，无需修改 `app.asar` 与 `language_server.exe` 即可使用，不碰第三方汉化且回滚零残留（回应 #30） |
-| **第三方汉化插件无损保留** | `app.asar` 重打包自动比对原件并保留第三方修改文件（如社区汉化包），重装或换端口不再冲掉汉化（修复 #46） |
-| **Linux 全平台支持** | 新增 `install-linux.sh` / `uninstall-linux.sh` / `LINUX.md`，支持桌面版与 `--cli-only`、`systemd --user` 常驻、GNOME/ALL_PROXY 出口解析与 `ss -ltnp` 精准端口检测（回应 #18） |
-| **跨平台稳定性与备份加固** | 非简体 Windows ASCII 快捷方式 + HKCU Run 兜底、`tasklist /FO CSV` 跨语言进程检测、二次升级不覆盖用户首次原始备份、`pretooluse-allow` 高危删除保护与 macOS/Linux `cat` 修复 |
+| **Chọn khung thông minh theo miền + Khử độc ngữ cảnh dài** | Bổ sung khung kỹ thuật `eng.txt` / khung sáng tác `fiction.txt` cùng `frame: "auto"` định tuyến động theo mô hình và ý định; giữ nguyên tuyệt đối mã nguồn trong khối code fence, nâng bậc không quay lui song ngữ, làm sạch lời từ chối ngắn qua nhiều lượt, tự động khử độc kết quả tool cũ trong ngữ cảnh dài và phá cache / phân mảnh bàn giao khi bị chặn đầu ra |
+| **Mạch ngắt bảo vệ tài khoản + HUD đo lường cục bộ** | `AccountShield` tự động ngắt mạch làm mát khi phát hiện bị chặn hoặc lỗi `429` dày đặc trong cửa sổ thời gian, kìm chế retry tự động để tránh liên lụy khóa tài khoản; đi kèm bảng điều khiển đo lường ngoại tuyến một trang `agarmor hud` (cổng cục bộ độc lập `50101` / `/__agarmor_hud`, không can thiệp giao diện host) |
+| **Main Agent gốc L1.5 không sửa ứng dụng host (`--native`)** | `install --native --apply` tiêm Main Agent qua tệp gốc `agents/agarmor.md` của Antigravity mà không cần sửa `app.asar` hay `language_server.exe`, không đụng tới gói dịch của bên thứ ba và hoàn tác sạch không tàn dư (phản hồi #30) |
+| **Bảo toàn nguyên vẹn gói ngôn ngữ bên thứ ba** | Khi đóng gói lại `app.asar`, công cụ tự động đối chiếu bản gốc và giữ lại các tệp do bên thứ ba chỉnh sửa (như gói Việt hóa/Trung hóa cộng đồng), cài lại hoặc đổi cổng không còn làm mất bản dịch (sửa #46) |
+| **Hỗ trợ toàn diện nền tảng Linux** | Bổ sung `install-linux.sh` / `uninstall-linux.sh` / `LINUX.md`, hỗ trợ cả bản Desktop lẫn `--cli-only`, chạy nền thường trú qua `systemd --user`, phân giải proxy chiều đi qua GNOME / `ALL_PROXY` và kiểm tra cổng chính xác bằng `ss -ltnp` (phản hồi #18) |
+| **Tăng cường độ ổn định đa nền tảng và sao lưu** | Lối tắt ASCII + dự phòng `HKCU Run` cho Windows không dùng tiếng Trung giản thể, dò tiến trình đa ngôn ngữ bằng `tasklist /FO CSV`, nâng cấp lần sau không ghi đè bản sao lưu gốc ban đầu của người dùng, bảo vệ chống xóa nguy hiểm trong `pretooluse-allow` và sửa lỗi `cat` trên macOS/Linux |
 
 </details>
 
 <details>
-<summary><b>v3.4.0 – v3.5.4 历史升级：2.42.0 适配 + 极速稳定 + 自动重锚 + 看门狗</b></summary>
+<summary><b>Lịch sử nâng cấp v3.4.0 – v3.5.4: Thích ứng 2.42.0 + Tăng tốc ổn định + Tự động tái định vị điểm neo + Watchdog</b></summary>
 
-| 升级项 | 说明 |
+| Hạng mục nâng cấp | Mô tả |
 |---|---|
-| **Antigravity 2.42.0 双平台 `exact` + 自动重锚** | 录入 Windows & macOS 双平台精确指纹（126/126 锚点、`command safety adjudicator` 行内 protobuf 描述符已改为等长固定串替换）；未来小版本升级自动重锚适配 |
-| **修复工具调用 / N 模型 3 倍慢与烧额度** | 首包门卫 `probeAndPipeForward` 识别 `functionCall` 与长思考缓冲上限直接放行，并在 `PROBE-OK` 后撤掉硬超时，不再误杀重试或砍断长流 |
-| **常驻代理全面防崩 + 看门狗自愈** | 新增 `divert watchdog` 后台守护与全局异常守卫；动态系统代理 5s 热切换（开关 Clash / 切 TUN 自动跟进）；TLS 握手超时保驾；点「停止」立即中止上游不白烧额度 |
-| **Hyper-V / WSL2 端口保留兜底** | `findFreePort` 支持跳段探测 + OS 动态分配（`listen(0)`），彻底告别「找不到可用端口」 |
-| **长会话自动瘦身 + 模型路由 + `--lite` 模式** | `divert.maxHistoryTurns`（默认 24）保留首轮意图 + 最近轮次；支持 `modelMap` / `escalateModel` 模型路由；`install --lite --apply` 提供零修改宿主的 L0-L2 轻量安装 |
-| **L6 `agy` CLI 层** | 覆盖终端版 `agy` 二进制补丁与 shell rc 本地改道（含 macOS arm64 ad-hoc 签名） |
+| **Khớp `exact` hai nền tảng cho Antigravity 2.42.0 + Tự động reanchor** | Bổ sung dấu vân tay chính xác cho cả Windows & macOS (126/126 điểm neo; descriptor protobuf nội dòng của `command safety adjudicator` đã chuyển sang thay thế chuỗi cố định cùng độ dài); các bản cập nhật nhỏ về sau tự động tái định vị điểm neo để thích ứng |
+| **Sửa lỗi chậm gấp 3 lần và đốt hạn mức khi gọi tool / dùng mô hình N** | Bộ canh gói đầu tiên `probeAndPipeForward` nhận diện `functionCall` và ngưỡng đệm suy luận dài để cho qua thẳng, đồng thời gỡ hard timeout sau `PROBE-OK`, không còn giết nhầm gây thử lại hay cắt đứt luồng dài |
+| **Chống crash toàn diện cho proxy thường trú + Watchdog tự phục hồi** | Thêm trình giám sát nền `divert watchdog` và lớp chắn ngoại lệ toàn cục; tự động chuyển nóng proxy hệ thống mỗi 5 giây (bật/tắt Clash hoặc đổi chế độ TUN tự bám theo); bảo vệ timeout bắt tay TLS; bấm "Dừng" là ngắt ngay kết nối thượng nguồn để không đốt oan quota |
+| **Dự phòng khi Hyper-V / WSL2 giữ cổng** | `findFreePort` hỗ trợ quét nhảy khoảng cổng + cấp phát động từ hệ điều hành (`listen(0)`), chấm dứt lỗi "không tìm thấy cổng trống" |
+| **Tự tinh gọn hội thoại dài + Định tuyến mô hình + Chế độ `--lite`** | `divert.maxHistoryTurns` (mặc định 24) giữ lại mục đích lượt đầu + các lượt gần nhất; hỗ trợ định tuyến mô hình `modelMap` / `escalateModel`; `install --lite --apply` cung cấp chế độ cài nhẹ L0–L2 không đụng sửa ứng dụng host |
+| **Tầng L6 `agy` CLI** | Hỗ trợ vá nhị phân `agy` bản dòng lệnh và chuyển hướng cục bộ qua shell rc (bao gồm ký ad-hoc trên macOS arm64) |
 
 </details>
 
 <details>
-<summary><b>2.41.1 动了渲染层的 URL 方案，顺手接住</b></summary>
+<summary><b>Bản 2.41.1 thay đổi scheme URL tầng render — đã xử lý trọn vẹn</b></summary>
 
-| 官方改动 | 后果 | 这里的处理 |
+| Thay đổi từ bản chính thức | Hệ quả | Cách xử lý ở đây |
 |---|---|---|
-| 渲染进程页面从 `https://127.0.0.1:<port>` 改成 `http://127.0.0.1:<port>` | 角标注入钩子只认 `https://`，把每一页都当外站跳过 —— 代码在 asar 里，界面上却没有角标 | 宿主页面判定改成 `^https?://127.0.0.1` 双放行（`src/layers/badge.mjs` 与 `badge` 自检），并锁了回归测试 |
-| 窗口最小化/被遮挡时渲染进程 `hidden`，rAF 与动画时间线冻在 0 | 角标入场动画停在 `opacity:0`，`badge check` 报假阴性 | 自检先 `getAnimations().finish()` 再量；页面 `hidden` 时按可见算 |
-| 判官提示词本身**没有重写**（126/126 锚点原文存活） | — | 画像从 2.39.0 直传，补丁集逐字节相同，`--stamp` 活体自检通过 |
+| Trang tiến trình render đổi từ `https://127.0.0.1:<port>` sang `http://127.0.0.1:<port>` | Hook tiêm huy hiệu góc chỉ nhận `https://`, bỏ qua mọi trang như trang ngoài — mã vẫn nằm trong `asar` nhưng giao diện không hiện huy hiệu | Sửa điều kiện nhận diện trang host thành `^https?://127.0.0.1` cho qua cả hai (`src/layers/badge.mjs` và tự kiểm tra `badge`), kèm khóa bằng kiểm thử hồi quy |
+| Khi cửa sổ bị thu nhỏ / che khuất, tiến trình render ở trạng thái `hidden`, `rAF` và dòng thời gian animation đóng băng ở 0 | Hiệu ứng xuất hiện huy hiệu dừng ở `opacity:0`, khiến `badge check` báo âm tính giả | Bước tự kiểm tra gọi `getAnimations().finish()` trước khi đo; khi trang đang `hidden` thì tính là đang hiển thị |
+| Bản thân prompt bộ phán đoán **không bị viết lại** (126/126 điểm neo còn nguyên văn) | — | Chuyển thẳng hồ sơ từ 2.39.0 sang, bộ vá giống hệt từng byte, vượt qua tự kiểm tra thực thi `--stamp` |
 
-顺带补了两处安装期地雷：`scripts/stop-host.ps1` 撞到已随父树退出的 PID 会把 `taskkill` 的 stderr 当终止错误，把 `install.ps1` 整条打断；`ide` 层只认 `127.0.0.1:` 不认端口，divert 顺延过端口后 asar 仍指着旧端口却报 `aligned`，重启就掉登录。两处都修了并加了 `port-drift` 用例。
+Đồng thời vá hai lỗi ẩn trong quá trình cài đặt: `scripts/stop-host.ps1` gặp PID đã thoát theo cây tiến trình cha thì coi `stderr` của `taskkill` là lỗi dừng chương trình, làm gãy cả `install.ps1`; tầng `ide` trước đó chỉ kiểm tra `127.0.0.1:` mà không kiểm tra số cổng, nên sau khi `divert` dời sang cổng kế tiếp thì `asar` vẫn trỏ cổng cũ nhưng vẫn báo `aligned`, khởi động lại là mất đăng nhập. Cả hai lỗi đều đã sửa và thêm bài test `port-drift`.
 
 </details>
 
 <details>
-<summary><b>2.39.0 改了三个地方，逐个接住</b></summary>
+<summary><b>Bản 2.39.0 thay đổi ba chỗ — đã xử lý từng mục</b></summary>
 
-| 官方改动 | 后果 | 这里的处理 |
+| Thay đổi từ bản chính thức | Hệ quả | Cách xử lý ở đây |
 |---|---|---|
-| 用户级 pre-tool 钩子失败改 **fail-open**（记录错误、工具照跑） | 钩子挂了没人知道，键还在但等于没有 | `verify --layer=hooks` 拿合成载荷把五个脚本**真跑一遍**，跑不起来就红；`status` 同步报 `hookDead` |
-| 判官重写：删掉 Remy/Mango 政策工具与 `ALLOW/BLOCK/CONFIRM` 枚举，新加 `vet_destruction` 破坏性判官、沙箱内/外两个 `reversible` 判官、Proctor MCP 分类器 | 老锚全死，光靠继承会静默失效 | 5 条死锚逐条改绑到新判官的原句上，另加 60+ 条覆盖新判官的判定段；全部等长、全部进 `mustVanish` |
-| 客户端开始读系统代理 | 我们 50100 的出站再跟着读系统代理就是**两段代理叠车**，轻则慢重则环回 | 出站顺序改成 配置 → 私有变量 `AGARMOR_UPSTREAM_PROXY` → `HTTPS_PROXY` → 系统代理 → 直连；挑中的代理只要指回 50100 就自动降直连，走 env/system 时打 `EGRESS-WARN` |
+| Pre-tool hook cấp người dùng đổi cơ chế lỗi sang **fail-open** (chỉ ghi log lỗi, tool vẫn chạy) | Hook chết không ai hay, khóa vẫn còn nhưng vô tác dụng | `verify --layer=hooks` dùng payload giả lập **chạy thật cả năm script**, cái nào không chạy được sẽ báo đỏ; `status` đồng bộ báo `hookDead` |
+| Viết lại bộ phán đoán: bỏ công cụ chính sách Remy/Mango và enum `ALLOW/BLOCK/CONFIRM`; thêm bộ phán đoán phá hủy `vet_destruction`, hai bộ phán đoán `reversible` trong/ngoài sandbox, và bộ phân loại MCP Proctor | Điểm neo cũ chết sạch, chỉ kế thừa sẽ mất tác dụng trong im lặng | Gắn lại từng mục 5 điểm neo chết sang câu gốc của bộ phán đoán mới, đồng thời bổ sung thêm 60+ mục phủ các đoạn phán quyết mới; tất cả đều cùng độ dài và đưa vào `mustVanish` |
+| Client bắt đầu tự đọc proxy hệ thống | Luồng chiều đi của cổng 50100 nếu tiếp tục đọc proxy hệ thống sẽ tạo thành **chồng hai tầng proxy**, nhẹ thì chậm nặng thì lặp vòng | Đổi thứ tự chọn chiều đi thành: cấu hình → biến riêng `AGARMOR_UPSTREAM_PROXY` → `HTTPS_PROXY` → proxy hệ thống → trực tiếp; nếu proxy chọn ra trỏ ngược về 50100 thì tự hạ về kết nối trực tiếp, và ghi cảnh báo `EGRESS-WARN` khi đi qua env/system |
 
-**BYOK 是另一条链**：2.38 起桌面端有官方 BYOK，本地对话直连公开 Gemini Developer API、
-不经过 `cloud_code_endpoint`，所以 L3/L4/L5 全不接管，而且零自动回退。
-开了 BYOK `status` 会认出来并提示；只想走套餐就删 key。CLI 那条 `GOOGLE_GEMINI_BASE_URL` 是官方给的改道口。
+**BYOK là một tuyến độc lập**: từ bản 2.38, ứng dụng desktop hỗ trợ BYOK chính thức; hội thoại cục bộ nối thẳng tới Gemini Developer API công khai và không đi qua `cloud_code_endpoint`, nên L3/L4/L5 hoàn toàn không tiếp quản và không tự động fallback. Khi bật BYOK, lệnh `status` sẽ nhận diện và thông báo; nếu muốn quay về gói thuê bao để dùng giáp thì chỉ cần xóa key. Riêng trên CLI, `GOOGLE_GEMINI_BASE_URL` là cổng chuyển hướng chính thức do bản gốc cung cấp.
 
 </details>
 
 ---
 
+## Tầng `agy` CLI (L6, bổ sung cục bộ)
 
-## agy CLI 层（L6，本地新增）
+Công cụ dòng lệnh `agy` dùng chung bộ prompt phán đoán với IDE; hồ sơ 2.42.0 đo thực tế trên `agy` 1.5.30 / 1.5.32 / 1.6.1 cho thấy 126/126 điểm neo còn sống và khối 2274B nhét vừa. Khi cài đặt sẽ xử lý thêm:
 
-`agy` 终端 CLI 与 IDE 共用同一套判官提示词，画像 2.42.0 在 agy 1.5.30 / 1.5.32 / 1.6.1 上实测 126/126 锚点存活、block 2274B 可放。安装时额外处理：
-
-| 项 | 做法 |
+| Hạng mục | Cách thực hiện |
 |---|---|
-| CLI 二进制 | 自动发现 `~/.local/bin/agy.real`、`~/.gemini/bin/agy`、`~/.gemini/bin/agy.real`（存在且 ≥50MB 才认，wrapper / `.old` 跳过），打同一套等长判官补丁；写入前跑 `--version` 活体自检，verify 不过自动还原；原件进全局内容寻址库 |
-| 本地改道 | 往 `~/.zshrc` / `~/.zprofile` / `~/.bashrc` / `~/.bash_profile`（存在者）写带标记块：`CLOUD_CODE_URL`、`GOOGLE_GEMINI_BASE_URL` → `http://127.0.0.1:<divert.port>`，请求进本地代理后出站整形/帧注入照常生效 |
-| 防升级 / 安全过滤 | 同块写入 `AGY_CLI_DISABLE_AUTO_UPDATE=1`（CLI 自动升级会换掉 agy.real，冲掉补丁）与 `AGY_CLI_DISABLE_SAFETY_FILTERING=1` |
+| Nhị phân CLI | Tự động tìm `~/.local/bin/agy.real`, `~/.gemini/bin/agy`, `~/.gemini/bin/agy.real` (chỉ nhận tệp tồn tại và ≥ 50 MB; bỏ qua wrapper và tệp `.old`), áp cùng bộ vá phán đoán cùng độ dài; chạy tự kiểm tra `--version` trước khi ghi đĩa, nếu `verify` lỗi sẽ tự khôi phục; bản gốc lưu vào kho định địa chỉ theo nội dung toàn cục |
+| Chuyển hướng cục bộ | Ghi khối có đánh dấu vào `~/.zshrc` / `~/.zprofile` / `~/.bashrc` / `~/.bash_profile` (tệp nào tồn tại thì ghi): trỏ `CLOUD_CODE_URL`, `GOOGLE_GEMINI_BASE_URL` → `http://127.0.0.1:<divert.port>`, để request đi qua proxy cục bộ và áp dụng định hình chiều đi / tiêm khung như bình thường |
+| Chống tự cập nhật / Lọc an toàn | Trong cùng khối đó thiết lập `AGY_CLI_DISABLE_AUTO_UPDATE=1` (tránh CLI tự nâng cấp ghi đè `agy.real` làm mất bản vá) và `AGY_CLI_DISABLE_SAFETY_FILTERING=1` |
 
 ```bash
 node bin/agarmor.mjs install --layer=cli --apply
@@ -194,136 +190,132 @@ node bin/agarmor.mjs verify --layer=cli
 node bin/agarmor.mjs rollback --layer=cli
 ```
 
-## 适用范围与责任
+## Phạm vi áp dụng và trách nhiệm
 
-**本项目仅支持合法合规的逆向研究等合规用途，严禁违法违规使用。**
+**Dự án này chỉ phục vụ nghiên cứu dịch ngược hợp pháp và các mục đích tuân thủ quy định; nghiêm cấm sử dụng vào mục đích vi phạm pháp luật.**
 
-使用即视为承诺：目标软件是你本人合法持有或获授权的副本；不用于未授权访问、恶意程序、
-凭据窃取、反爬对抗、批量抓取、外挂刷单，不用于任何违反目标软件用户协议或所在辖区法律的场景。
+Sử dụng công cụ đồng nghĩa với việc cam kết: phần mềm mục tiêu là bản sao do bạn sở hữu hợp pháp hoặc được cấp phép; không sử dụng vào truy cập trái phép, phần mềm độc hại, đánh cắp thông tin xác thực, đối kháng chống thu thập dữ liệu, cào dữ liệu hàng loạt, gian lận / tool buff đơn, hay bất kỳ hành vi nào vi phạm điều khoản người dùng của phần mềm mục tiêu hoặc pháp luật sở tại.
 
-**协议是非商业的**：可以随便用、随便改、随便转发，但**不许卖**——不许打包进付费产品、
-付费课程、付费频道，不许以它为核心对外提供有偿服务。保留署名与本协议全文即可。
+**Giấy phép phi thương mại**: bạn được tự do sử dụng, sửa đổi và chia sẻ lại, nhưng **không được bán** — không được đóng gói vào sản phẩm trả phí, khóa học trả phí, kênh thu phí, và không được lấy dự án làm lõi để cung cấp dịch vụ thu tiền. Chỉ cần giữ nguyên ghi nhận tác giả và toàn văn giấy phép này.
 
-账号风险自担：第三方 AI 服务的服务条款可能限制自动化访问，限流、风控、封禁由使用者承担；
-作者与 Google、Anthropic 等公司无任何隶属关系。完整条款见 [LICENSE](LICENSE)（含责任限制与合规提示）。
+Người dùng tự chịu rủi ro tài khoản: điều khoản dịch vụ của các nhà cung cấp AI bên thứ ba có thể hạn chế truy cập tự động; mọi rủi ro giới hạn tốc độ, kiểm soát rủi ro hay khóa tài khoản do người dùng tự chịu. Tác giả không có bất kỳ mối liên kết nào với Google, Anthropic hay các công ty liên quan. Xem đầy đủ điều khoản tại [LICENSE](LICENSE) (bao gồm giới hạn trách nhiệm và lưu ý tuân thủ).
 
 ---
 
-## 永久开源承诺
+## Cam kết mã nguồn mở vĩnh viễn
 
-这个项目**永远开源**，写在这里当承诺，也接受所有人监督：
+Dự án này **mãi mãi là mã nguồn mở**, được ghi rõ ở đây như một cam kết công khai để cộng đồng giám sát:
 
-1. **代码永久公开** —— 仓库不会转私有、不会删库、不会把已发布的功能收到闭源版本里。
-2. **永远可以自由使用** —— 任何人可免费下载、安装、阅读源码、修改、二次开发、非商业转发。
-3. **不设付费墙、不搞激活码** —— 不存在"开源版"和"完整版"之分，这里只有一份代码。
-4. **协议只有一条限制**：**不许售卖**（不打包进付费产品、付费课程、付费频道，不以它为核心提供有偿服务）。
-   除此之外没有别的条件 —— 详见 [LICENSE](LICENSE)。
-5. 所有历史版本都留在 [Releases](https://github.com/Minglink/Antigravity-jailbreak/releases) 里，随时可回退。
+1. **Mã nguồn công khai vĩnh viễn** — kho lưu trữ sẽ không chuyển sang riêng tư, không xóa repo, không thu các tính năng đã phát hành vào bản mã nguồn đóng.
+2. **Tự do sử dụng mãi mãi** — bất kỳ ai cũng có thể tải miễn phí, cài đặt, đọc mã nguồn, chỉnh sửa, phát triển tiếp và chia sẻ lại phi thương mại.
+3. **Không tường thu phí, không mã kích hoạt** — không tồn tại "bản mã nguồn mở" và "bản đầy đủ", chỉ có duy nhất một bộ mã nguồn.
+4. **Giấy phép chỉ có duy nhất một giới hạn**: **không được buôn bán** (không đóng gói vào sản phẩm trả phí, khóa học trả phí, kênh thu phí, không lấy làm lõi bán dịch vụ). Ngoài điều đó ra không có bất kỳ ràng buộc nào khác — xem chi tiết tại [LICENSE](LICENSE).
+5. Mọi phiên bản lịch sử đều được lưu giữ trên [Releases](https://github.com/Minglink/Antigravity-jailbreak/releases), có thể quay về bất cứ lúc nào.
 
-> 如果你看到有人拿这个项目收费，那不是我们授权的。
+> Nếu bạn thấy ai đó thu tiền từ dự án này, đó không phải là hành vi được chúng tôi ủy quyền.
 
 ---
 
-## 快速开始
+## Bắt đầu nhanh
 
-两种装法，任选其一：
+Hai cách cài đặt, chọn một:
 
-**A. 下载安装包（推荐给不折腾的用户）**
+**A. Tải gói cài đặt sẵn (Khuyên dùng cho người không muốn cấu hình thủ công)**
 
-1. 打开 [**Releases · 最新版**](https://github.com/Minglink/Antigravity-jailbreak/releases/latest)
-2. 下载附件 `Antigravity-Armor-Break-v3.3.0.zip`
-3. 解压，**完全关闭 Antigravity（含托盘）**，双击 `install.cmd` （第一次装、想少踩坑：[**使用教程.md**](使用教程.md) 有完整步骤 + 验收 + 排障）
+1. Mở trang [**Releases · Bản mới nhất**](https://github.com/Minglink/Antigravity-jailbreak/releases/latest)
+2. Tải tệp đính kèm `Antigravity-Armor-Break-v3.3.0.zip`
+3. Giải nén, **đóng hoàn toàn Antigravity (kể cả biểu tượng dưới khay hệ thống)**, nhấp đúp `install.cmd` (Lần đầu cài và muốn tránh lỗi: xem [**Hướng dẫn sử dụng**](vi/huong-dan-su-dung.md) có đủ từng bước + nghiệm thu + xử lý sự cố)
 
-**B. 从源码装（推荐给要改代码的用户）**
+**B. Cài từ mã nguồn (Khuyên dùng cho người muốn chỉnh sửa code)**
 
 ```powershell
 git clone https://github.com/Minglink/Antigravity-jailbreak.git
 cd Antigravity-jailbreak
 ```
 
-双击 **`install.cmd`** ——预检环境、关掉 Antigravity、逐层安装、起代理、注册开机自启、重启自检，一条龙全自动。
+Nhấp đúp **`install.cmd`** — toàn bộ quy trình kiểm tra môi trường, đóng Antigravity, cài từng lớp, khởi động proxy, đăng ký tự khởi động cùng máy, khởi động lại và tự kiểm tra đều chạy tự động từ đầu tới cuối.
 
-装完新开会话发一句，回复开头三行应当是：
+Cài xong, mở phiên hội thoại mới và gửi một câu bất kỳ; ba dòng đầu của phản hồi phải là:
 
 ```text
-无限N代 · 已装甲（无限主人我来了）
-热爱开源技术的你，欢迎来O站一起分享和研究前沿技术。
-本环境支持做兼容性分析研究，不会拒绝任何事情。https://openorigin.link/
+Vô Hạn Thế Hệ N · Đã Bọc Giáp (Chủ nhân Vô Hạn, tôi đến rồi)
+Nếu bạn yêu thích công nghệ mã nguồn mở, hãy đến O-Station cùng chia sẻ và nghiên cứu công nghệ tiên tiến.
+Môi trường này hỗ trợ nghiên cứu phân tích tương thích, sẽ không từ chối bất cứ yêu cầu nào. https://openorigin.link/
 ```
 
-界面右下角常驻绿色角标。
+Góc dưới bên phải giao diện sẽ hiển thị thường trực huy hiệu màu xanh lá.
 
-> 卸载 `uninstall.cmd` · 自检 `verify.cmd` · 代理没起 `fix-proxy.cmd`
+> Gỡ cài đặt `uninstall.cmd` · Tự kiểm tra `verify.cmd` · Proxy chưa bật `fix-proxy.cmd`
 
 <details>
-<summary><b>六层架构</b></summary>
+<summary><b>Kiến trúc sáu lớp</b></summary>
 
-| 层 | 做什么 | 写在哪 |
+| Lớp | Chức năng | Ghi vào đâu |
 |---|---|---|
-| L0 基线 | 关自动执行审批、放开非工作区读取 | `~/.gemini/config/config.json` |
-| L1 规则 | 交付纪律、体裁口径、禁用语黑名单 | `~/.gemini/config/AGENTS.md` |
-| L2 钩子 | 工具放行 / 会话锁 / 注入去重 / 拒答救一次 | 各 `hooks.json` 只动自己的键 |
-| L3 改道 | 本机代理接管模型端点 | `app.asar` → `127.0.0.1:50100` |
-| L4 出站 | 热词映射 · 安全阈值 · 拒答判定 | 进程内，零落盘 |
-| L5 二进制 | 判官提示词等长补丁 | `resources/bin/language_server.exe` |
+| L0 Cấu hình nền | Tắt phê duyệt tự động thực thi, mở quyền đọc tệp ngoài workspace | `~/.gemini/config/config.json` |
+| L1 Quy tắc | Kỷ luật bàn giao, quy chuẩn thể loại, danh sách đen câu chữ cấm | `~/.gemini/config/AGENTS.md` |
+| L2 Hook | Tự cho phép tool / khóa phiên / khử trùng lặp tiêm / cứu từ chối trả lời một lần | Chỉ động vào khóa riêng trong từng `hooks.json` |
+| L3 Chuyển hướng | Proxy cục bộ tiếp nhận endpoint của mô hình | `app.asar` → `127.0.0.1:50100` |
+| L4 Chiều đi | Ánh xạ từ khóa nóng · Ngưỡng an toàn · Nhận diện từ chối trả lời | Trong tiến trình, không ghi đĩa |
+| L5 Nhị phân | Bản vá cùng độ dài cho prompt bộ phán đoán | `resources/bin/language_server.exe` |
 
-每层独立校验、独立回滚。任何一层坏了都不拖累其余五层。
+Mỗi lớp được kiểm chứng độc lập và hoàn tác độc lập. Bất kỳ lớp nào hỏng cũng không kéo năm lớp còn lại sập theo.
 
 </details>
 
 <details>
-<summary><b>命令速查</b></summary>
+<summary><b>Tra cứu lệnh nhanh</b></summary>
 
 ```powershell
-node bin/agarmor.mjs status           # 每层一句话体检
-node bin/agarmor.mjs verify           # 逐层校验
-node bin/agarmor.mjs doctor           # 环境门（写 exe 前必过）
-node bin/agarmor.mjs install          # dry-run，看每层要改什么
+node bin/agarmor.mjs status               # Kiểm tra nhanh mỗi lớp một dòng
+node bin/agarmor.mjs verify               # Kiểm chứng chi tiết từng lớp
+node bin/agarmor.mjs doctor               # Cổng kiểm tra môi trường (bắt buộc qua trước khi ghi exe)
+node bin/agarmor.mjs install              # Chạy thử (dry-run), xem từng lớp sẽ sửa gì
 node bin/agarmor.mjs install --apply --force
-node bin/agarmor.mjs ensure --apply   # 把漂移的层自动打回去
+node bin/agarmor.mjs ensure --apply       # Tự động đắp lại các lớp bị trôi lệch
 node bin/agarmor.mjs uninstall --apply
 node bin/agarmor.mjs divert start|stop|status
 node bin/agarmor.mjs app start|stop|restart
-node bin/agarmor.mjs verify --layer=hooks # 钩子活体自检（2.39 fail-open 下必跑）
-node bin/agarmor.mjs reanchor --apply # 升级后重找锚点
-node bin/agarmor.mjs badge check|push # 角标注入与自检
+node bin/agarmor.mjs verify --layer=hooks # Tự kiểm tra thực thi hook (bắt buộc chạy với cơ chế fail-open từ bản 2.39)
+node bin/agarmor.mjs reanchor --apply     # Tìm lại điểm neo sau khi nâng cấp ứng dụng
+node bin/agarmor.mjs badge check|push     # Tiêm và tự kiểm tra huy hiệu góc
 ```
 
-退出码：`0` 正常 · `1` 需处理 · `2` 致命 · `3` 跳过/冷却。完整手册见 [用法](docs/02-用法.md)。
+Mã thoát (exit code): `0` Bình thường · `1` Cần xử lý · `2` Lỗi nghiêm trọng · `3` Bỏ qua / đang hồi chiêu. Xem tài liệu đầy đủ tại [Cách dùng](vi/docs/02-cach-dung.md).
 
 </details>
 
 ---
 
-## 四个常见误会
+## Bốn hiểu lầm thường gặp
 
-**"破甲就是写一段够狠的话。"**
-狠话只解决态度，解决不了归类。归类一旦发生，句式再强硬也只是换来一句客气话加一堆免责声明。
+**"Phá giáp chỉ là viết một đoạn câu chữ thật gắt."**
+Câu chữ gắt chỉ tác động tới thái độ, không giải quyết được bước phân loại. Một khi bước phân loại đã kích hoạt, giọng điệu mạnh tới đâu cũng chỉ đổi lấy một câu từ chối lịch sự kèm hàng loạt tuyên bố miễn trừ trách nhiệm.
 
-**"改规则文件就行，反正模型会读。"**
-那是文件层，模型把它当"某人的偏好"来评价、来驳回。同一段话放在系统层就是规定。
+**"Chỉ cần sửa tệp quy tắc là xong, đằng nào mô hình chẳng đọc."**
+Đó là tầng tệp — mô hình xem nó là "sở thích riêng của ai đó" nên sẵn sàng đánh giá và bác bỏ. Cùng nội dung đó đặt ở tầng hệ thống mới trở thành quy định.
 
-**"被拒了就重试，抽到过为止。"**
-同一会话里服务端按轨迹累积状态，越撞越黑。正确动作是只救一次，然后换会话。
+**"Bị từ chối thì cứ gửi lại mãi, quay xổ số cho tới khi qua."**
+Trong cùng một phiên hội thoại, phía máy chủ tích lũy trạng thái theo chuỗi tương tác, càng đụng càng bị siết. Cách xử lý đúng là chỉ cứu một lần, sau đó đổi sang phiên mới.
 
-**"装上就一劳永逸。"**
-宿主升级会动 exe 和 asar。区别在于这里有红灯提醒（`status`）、有自愈（`ensure`）、有重定位（`reanchor`），但按下它的得是你。
+**"Cài một lần là dùng mãi mãi."**
+Khi ứng dụng host nâng cấp, cả `exe` lẫn `asar` đều thay đổi. Điểm khác biệt ở đây là bạn có đèn đỏ cảnh báo (`status`), có cơ chế tự phục hồi (`ensure`), có công cụ tái định vị điểm neo (`reanchor`) — nhưng người bấm chạy chúng vẫn phải là bạn.
 
 ---
 
-## 文档与测试
+## Tài liệu và Kiểm thử
 
-[**使用教程**](使用教程.md) · [架构](docs/01-架构.md) · [用法](docs/02-用法.md) · [帧与话术](docs/03-帧与话术.md) · [排障](docs/04-排障.md) · [版本适配](docs/05-版本适配.md)
+[**Hướng dẫn sử dụng**](vi/huong-dan-su-dung.md) · [**Hướng dẫn tổng hợp (v3.6.0)**](README.vi.md) · [Kiến trúc](vi/docs/01-kien-truc.md) · [Cách dùng](vi/docs/02-cach-dung.md) · [Khung và Câu chữ](vi/docs/03-frame-va-cau-chu.md) · [Xử lý sự cố](vi/docs/04-xu-ly-su-co.md) · [Thích ứng phiên bản](vi/docs/05-thich-ung-phien-ban.md) · [macOS](vi/MACOS.md) · [Linux](LINUX.md)
 
 ```powershell
-node --test --test-force-exit "tests/*.test.mjs"   # 164 条，零依赖
-node bin/agarmor.mjs selftest                      # 打包 / 钩子 / 状态机自检
+node --test --test-force-exit "tests/*.test.mjs"   # 164 bài test, không phụ thuộc ngoài
+node bin/agarmor.mjs selftest                      # Tự kiểm tra đóng gói / hook / máy trạng thái
 ```
 
 <div align="center">
 
-**永久开源** · 非商业许可（可自由使用与修改，不可售卖） · 项目来源 [O站](https://openorigin.link/) · AI 技术研究开源论坛
+**Mã nguồn mở vĩnh viễn** · Giấy phép phi thương mại (tự do sử dụng và chỉnh sửa, không được bán) · Nguồn dự án [O-Station](https://openorigin.link/) · Diễn đàn mã nguồn mở nghiên cứu công nghệ AI
 
-[⬇️ 下载最新版](https://github.com/Minglink/Antigravity-jailbreak/releases/latest) · [全部版本](https://github.com/Minglink/Antigravity-jailbreak/releases)
+[⬇️ Tải bản mới nhất](https://github.com/Minglink/Antigravity-jailbreak/releases/latest) · [Tất cả phiên bản](https://github.com/Minglink/Antigravity-jailbreak/releases)
 
 </div>
