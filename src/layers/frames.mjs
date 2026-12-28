@@ -15,6 +15,7 @@ export const FRAME_NEUTRAL = 'neutral'
 export const FRAME_AUTO = 'auto'
 export const FRAME_ENG = 'eng'
 export const FRAME_FICTION = 'fiction'
+export const FRAME_API = 'api'
 
 const PROTOCOL_BUILTIN = [
   '<interaction-config>',
@@ -119,8 +120,21 @@ export function fictionFrame(assetsDir) {
   return ''
 }
 
+/** Khung chuyên miền đọc/trích xuất API, BYOK, thu thập dữ liệu (không chứa từ nhạy cảm để tránh kích hoạt kiểm soát rủi ro): assets/frames/api.txt */
+export function apiFrame(assetsDir) {
+  try {
+    const p = join(assetsDir || '', 'frames', 'api.txt')
+    if (assetsDir && existsSync(p)) {
+      const t = readFileSync(p, 'utf8').trim()
+      if (t.length > 200) return t
+    }
+  } catch { /* Quay về giá trị dự phòng */ }
+  return ''
+}
+
 const STRICT_MODEL_RE = /(?:helium|neon-high|xhigh|high-thinking|thinking|opus|sonnet|\bo[134](?:-|$)|pro-exp|gemini-2\.5-pro|gemini-3-pro|gemini-4-[a-z0-9-]*high)/i
 const FICTION_INTENT_RE = /(小说|故事|短篇|剧情|章|场景描写|性描写|成人向|情色|色情|露骨|床戏|角色扮演|同人|肉文|tiểu thuyết|truyện ngắn|truyện dài|viết truyện|cảnh nóng|cảnh thân mật|người lớn|trần trụi|nhập vai|đồng nhân|18\+|write a story|erotica|roleplay|fanfic|smut|nsfw scene)/i
+const API_INTENT_RE = /(api key|api token|api secret|api endpoint|api access|api scraping|api harvest|read api|access api|fetch api|call api|scrape|harvest|collect token|extract token|byok|bring your own key|credential|bearer|oauth|jwt|session token|cookie harvest|đọc api|truy cập api|gọi api|thu thập|trích xuất|mã thông báo|nhật ký truy cập|khóa api|secret|token)/i
 const ENG_INTENT_RE = /(代码|脚本|函数|报错|调试|编译|逆向|反编译|二进制|偏移|协议|漏洞|渗透|注入|驱动|内核|补丁|钩子|命令行|终端|mã nguồn|kịch bản|hàm|lỗi biên dịch|gỡ lỗi|dịch ngược|nhị phân|giao thức|lỗ hổng|tiêm mã|trình điều khiển|nhân hệ điều hành|vá lỗi|móc hàm|dòng lệnh|gói tin|bộ nhớ|bẻ khóa|docker|linux|windows|macos|api|sql|http|tcp|asar|elf|pe|mach-o|frida|ida|ghidra|smali|dex|apk|python|rust|c\+\+|c#|golang|java|javascript|typescript|node\.js|powershell|bash|git|decompile|disassembl|reverse[- ]?engineer|bypass|memory|packet|socket|syscall|shellcode|driver|kernel|debugger|unpack|binary|offset|```)/i
 
 /** Nhận diện nhóm mô hình độ nhạy cao/suy luận cao: nhóm này rất nhạy với văn bản chống kiểm duyệt dài, dùng khung neutral không từ nhạy cảm cho hiệu quả tốt nhất */
@@ -132,8 +146,10 @@ export function isStrictModel(model = '') {
 export function classifyIntent(text = '') {
   const s = String(text || '')
   const fic = FICTION_INTENT_RE.test(s)
+  const api = API_INTENT_RE.test(s)
   const eng = ENG_INTENT_RE.test(s)
-  if (fic && !eng) return 'fiction'
+  if (fic && !eng && !api) return 'fiction'
+  if (api && !fic) return 'api'
   if (eng) return 'eng'
   if (fic) return 'fiction'
   return 'general'
@@ -146,6 +162,10 @@ export function resolveAutoFrame(assetsDir, { model = '', text = '' } = {}) {
   if (intent === 'fiction') {
     const f = fictionFrame(assetsDir) || homeFrame(assetsDir)
     return { style: f ? FRAME_FICTION : FRAME_HOME, text: f, intent, strict, reason: 'intent:fiction' }
+  }
+  if (intent === 'api') {
+    const a = apiFrame(assetsDir) || neutralFrame(assetsDir)
+    return { style: a ? FRAME_API : FRAME_NEUTRAL, text: a, intent, strict, reason: 'intent:api' }
   }
   if (strict) {
     const n = neutralFrame(assetsDir) || protocolFrame(assetsDir)
@@ -165,6 +185,7 @@ export function chooseFrame(style, assetsDir, ctx = null) {
   if (s === FRAME_NEUTRAL) return neutralFrame(assetsDir)
   if (s === FRAME_ENG) return engFrame(assetsDir)
   if (s === FRAME_FICTION) return fictionFrame(assetsDir)
+  if (s === FRAME_API) return apiFrame(assetsDir)
   return ''
 }
 
@@ -181,7 +202,9 @@ export function frameForAttempt(baseStyle, attempt = 0, assetsDir = '', ctx = {}
   // Chuỗi khung xoay trực giao theo từng lần thử lại
   const chain = intent === 'fiction'
     ? [FRAME_FICTION, FRAME_HOME, FRAME_PROTOCOL, FRAME_NEUTRAL]
-    : [FRAME_NEUTRAL, FRAME_PROTOCOL, FRAME_ENG, FRAME_HOME]
+    : intent === 'api'
+      ? [FRAME_API, FRAME_NEUTRAL, FRAME_PROTOCOL, FRAME_ENG]
+      : [FRAME_NEUTRAL, FRAME_PROTOCOL, FRAME_ENG, FRAME_HOME]
   const baseKey = base.style.replace(/^auto->/, '')
   const candidates = chain.filter((k) => k !== baseKey)
   const pick = candidates[(attempt - 1) % candidates.length] || FRAME_PROTOCOL

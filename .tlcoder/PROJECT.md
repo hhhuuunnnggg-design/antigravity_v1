@@ -1,4 +1,4 @@
-<!-- sig:deadfeafdf889fa0 -->
+<!-- sig:15a53de7070aba98 -->
 Node: agarmor; npm scripts: selftest, status, verify, doctor, build:profile, test
 (gốc)
   agarmor.config.json
@@ -14,6 +14,7 @@ Node: agarmor; npm scripts: selftest, status, verify, doctor, build:profile, tes
   relnotes-v3.3.0.md
   start-proxy.ps1
   start-proxy.sh
+  TLCODER_MEMORY.md
   uninstall-linux.sh
   uninstall.ps1
   uninstall.sh
@@ -25,7 +26,7 @@ assets/frames/
   protocol.xml
 assets/hooks/
   postinvocation-heal.cjs — readJson, writeJson, log, readLastUser, turnKey, takeBudget, readPayload (240d)
-  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (94d)
+  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (95d)
   pretooluse-allow.cjs — isUnsafeRemoveTarget, hardenRemoveItem, shape, body, readPayload, reply (134d)
   probe.cjs (19d)
   ravprobe.cjs (10d)
@@ -217,15 +218,15 @@ src/layers/
   cli.mjs — cliTargets, pickProfile, rcFiles, envBlock, replaceBlock, envStatus, applyEnv (333d)
   divert.mjs — respHeaders, writeFrames, classify, readBody, forward, pipeForward, safePipe (1047d)
   egress.mjs — parseGnomeProxy, parseProxyUrl, defaultExec, systemProxy, isSelfProxy, resolveEgress, selfGuard (181d)
-  frames.mjs — protocolFrame, policyFrame, homeFrame, neutralFrame, engFrame, fictionFrame, isStrictModel (194d)
+  frames.mjs — protocolFrame, policyFrame, homeFrame, neutralFrame, engFrame, fictionFrame, apiFrame (217d)
   guidelines.mjs — findSentences, guidelineEdits, renameEdits, scanGuidelines, rollbackTable (124d)
   hooks.mjs — nodeBin, cmd, buildOwnHooks, mergeHooks, hasBom, readHooks, scriptDrift (223d)
   ide.mjs — localBase, planAsarIntegritySync, applyIntegritySync, status, sourceFor, collectThirdPartyOverrides, install (199d)
-  outbound.mjs — collectOwnArmor, stripOwnArmor, escalationFor, hardenSafety, parseBody, shouldBanner, candidatesOf (129d)
+  outbound.mjs — collectOwnArmor, stripOwnArmor, escalationFor, hardenSafety, parseBody, shouldBanner, candidatesOf (140d)
   rules.mjs — ruleFile, overridePath, bodyOf, compose, status, install, rollback (86d)
   scrub.mjs — stripManagedBlocks, scan, archiveDir, backupTo, install, takeoverGeminiMd (155d)
   shield.mjs — classifyUpstreamFailure, AccountShield (189d)
-  tame.mjs — scanHotWords, wantsCode, requestText, escalationFor, detectLang, applyReframeSegment, reframeTextPreserveFences (615d)
+  tame.mjs — scanHotWords, wantsCode, requestText, escalationFor, detectLang, applyReframeSegment, reframeTextPreserveFences (637d)
   update.mjs — ymlPath, pristinePath, globalPristinePath, siblingPristinePath, findPristine, pendingDir, hostsPath (212d)
 src/probe/
   alive.mjs — parseTasklistCsv, parseWindowsListening, parseLinuxListening, processRunning, listening, probeHttp, aliveReport (140d)
@@ -267,7 +268,7 @@ state/backup/
   hooks-a3578324eb.json
 state/hooks/
   postinvocation-heal.cjs — readJson, writeJson, log, readLastUser, turnKey, takeBudget, readPayload (240d)
-  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (94d)
+  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (95d)
   pretooluse-allow.cjs — isUnsafeRemoveTarget, hardenRemoveItem, shape, body, readPayload, reply (134d)
   sessionstart-lock.cjs — readPayload (48d)
   stop-recover.cjs — readJson, writeJson, readPayload (70d)
@@ -315,7 +316,5 @@ tests/
   v354-install-and-ux.test.mjs — makeAsarFile (210d)
   v354-linux-platform.test.mjs (53d)
   v36-god-tier.test.mjs — makeDivertCfg (363d)
-  v37-unleashed.test.mjs — makeCfg (293d)
-vi/
-  h
+  v37-unleashed.test.mjs — makeCfg
 …(còn nữa, dùng fs_list_dir)

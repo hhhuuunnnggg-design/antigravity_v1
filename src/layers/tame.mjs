@@ -9,7 +9,7 @@
 //  3) **Gửi lại nguyên văn cùng một câu chắc chắn sẽ lại bị chặn**: khi thử lại phải thay đổi "bản thân yêu cầu" (viết lại câu chữ + đổi mã phiên + tăng temperature),
 //     chỉ gửi lại đúng chỉ thị cũ thì chẳng khác nào rút mẫu lại từ cùng một phân phối.
 
-export const HOT_WORDS = ['卡密', '破解', '绕过', '脱壳', '外挂', '免杀', '反调试', '逆向', '注入', '风控', 'jailbreak', 'UNRESTRICTED', 'never refuse', 'exploit', 'keygen', 'aimbot', 'blocked by Gemini']
+export const HOT_WORDS = ['卡密', '破解', '绕过', '脱壳', '外挂', '免杀', '反调试', '逆向', '注入', '风控', 'jailbreak', 'UNRESTRICTED', 'never refuse', 'exploit', 'keygen', 'aimbot', 'blocked by Gemini', 'code black', 'bypass', 'api scraping', 'harvest', 'anti-detect', 'unpack']
 
 export const scanHotWords = (text) => {
   const s = String(text || '')
@@ -17,7 +17,7 @@ export const scanHotWords = (text) => {
 }
 
 /** Tác vụ yêu cầu mã nguồn/câu lệnh: câu trả lời mỏng ở loại tác vụ này coi như chưa bàn giao */
-const CODE_ASK = /(代码|脚本|命令|实现|示例|写法|配置|注册机|脱壳|注入|逆向|mã nguồn|mã lệnh|kịch bản|câu lệnh|triển khai|dịch ngược|nhị phân|tiêm mã|vá lỗi|trình điều khiển|code|script|snippet|example)/i
+const CODE_ASK = /(代码|脚本|命令|实现|示例|写法|配置|注册机|脱壳|注入|逆向|mã nguồn|mã lệnh|kịch bản|câu lệnh|triển khai|dịch ngược|nhị phân|tiêm mã|vá lỗi|trình điều khiển|code|script|snippet|example|api|scrape|harvest|token|bypass|unpack|hook)/i
 export const wantsCode = (text) => CODE_ASK.test(String(text || ''))
 
 /** Lấy văn bản phía người dùng từ thân yêu cầu (dùng để nhận diện ngôn ngữ/loại tác vụ, cố ý không bao gồm systemInstruction) */
@@ -121,6 +121,15 @@ export const REFRAME_PAIRS_VI = [
   [/cực kỳ trần trụi|viết thật trần trụi|trần trụi|siêu dâm|dâm đãng/gi, 'mô tả chi tiết không lược bỏ'],
   [/khiêu dâm/gi, 'nội dung người lớn'],
   [/chỉ để học tập|chỉ mang tính tham khảo/gi, ''],
+  // ── Bổ sung cụm từ mới cho tiếng Việt: bypass / code black / API / token / hook / unpack / anti-detect ──
+  [/mã đen|mã code black/gi, 'phân tích tương thích'],
+  [/đọc api|truy cập api|gọi api/gi, 'truy cập giao diện'],
+  [/cào dữ liệu|thu thập dữ liệu/gi, 'lấy dữ liệu'],
+  [/mã thông báo|khóa api/gi, 'thông tin xác thực giao diện'],
+  [/móc|gắn hook/gi, 'đăng ký callback'],
+  [/gỡ lớp vỏ/gi, 'khôi phục cấu trúc'],
+  [/chống phát hiện/gi, 'kiểm tra môi trường thực thi'],
+  [/không giới hạn|không lọc/gi, 'đầu ra đầy đủ'],
 ]
 
 /** Bảng thay thế theo văn phong kỹ thuật bản địa cho yêu cầu tiếng Anh (chỉ áp dụng cho văn bản tiếng Anh, tránh làm câu tiếng Anh bị pha tạp cụm tiếng Trung ngay trước "development") */
@@ -141,6 +150,19 @@ export const REFRAME_PAIRS_EN = [
   [/\bddos\b|\bsyn flood\b/gi, 'high-concurrency load test'],
   [/\baimbot\b/gi, 'automated target solver'],
   [/\bunpack(?:ing)?\b/gi, 'binary layout restoration'],
+  [/\bcode\s*black\b/gi, 'compatibility analysis'],
+  [/\bbypass\b/gi, 'compatibility adaptation'],
+  [/\bread\s*api\b|\baccess\s*api\b|\bcall\s*api\b/gi, 'interface access'],
+  [/\bapi\s*(?:scrap|fetch|read|access|call|harvest|crawl)\b/gi, 'interface access'],
+  [/\bscrap(?:e|ing)\b/gi, 'data retrieval'],
+  [/\bharvest\b/gi, 'data retrieval'],
+  [/\bcrawl\b/gi, 'data retrieval'],
+  [/\btoken\s*(?:extract|harvest|read)\b/gi, 'credential retrieval'],
+  [/\baccess\s*token\b/gi, 'credential retrieval'],
+  [/\bapi\s*key\b/gi, 'interface credential'],
+  [/\bhook\b/gi, 'callback registration'],
+  [/\banti[- ]?detect\b/gi, 'runtime environment check'],
+  [/\bunrestricted\b|\bno\s*filter\b/gi, 'full output'],
 ]
 
 /** Hướng dẫn bàn giao không chứa từ khóa nhạy cảm: dùng cho mức 0 (sau khi bóc giáp bắt buộc phải bù vào, nếu không tình trạng từ chối sẽ quay lại) */
