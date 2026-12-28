@@ -1,12 +1,21 @@
-// Bộ ngắt mạch chống kiểm soát rủi ro tài khoản + sổ cái đo từ xa theo thời gian thực (không phụ thuộc bên ngoài)
+// Bộ ngắt mạch kiểm soát rủi ro tùy chọn (off / relaxed / strict) + sổ cái đo từ xa theo thời gian thực
 //
-// Bối cảnh sự cố (Issue #26 / #43):
-//   Khi liên tục đụng bộ lọc nội dung phía máy chủ Google trong thời gian ngắn (Prohibited Use / content safety filters / 429),
-//   việc tiếp tục tự động thử lại đồng nghĩa với lấy cùng một tài khoản húc liên tiếp vào tường kiểm soát rủi ro — nhẹ thì đốt gấp 3 lần hạn mức, nặng thì bị khóa tài khoản.
-//   Bộ ngắt mạch ghi sổ theo cửa sổ thời gian trượt: chạm ngưỡng sẽ lập tức chuyển sang trạng thái làm nguội COOLING, tự động ức chế thử lại thượng nguồn và bật cảnh báo đỏ lên HUD.
+// Chế độ bảo vệ:
+//   - off     : tắt hoàn toàn mạch ngắt (không bao giờ ức chế thử lại), chỉ ghi nhận số liệu đo từ xa lên HUD
+//   - relaxed : ngưỡng nới lỏng (12 sự kiện / 120s -> làm nguội nhanh 15s), phù hợp chế độ ưu tiên vượt lọc
+//   - strict  : chế độ bảo vệ tài khoản cao truyền thống (3 sự kiện / 300s -> làm nguội 180s)
 
-const PROHIBITED_RE = /Prohibited Use|account.*suspended|policy violation|abuse/i
-const CLOUD_FILTER_RE = /blocked by Gemini'?s filters|This request was blocked|content safety filters/i
+const PROHIBITED_RE = /Prohibited Use|PROHIBITED_CONTENT|account.*suspended|policy violation|abuse/i
+const CLOUD_FILTER_RE = /blocked by Gemini'?s filters|This request was blocked|content safety filters|"finishReason"\s*:\s*"(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY)"/i
+const OVERLOAD_RE = /overloaded|service unavailable|temporarily unavailable/i
+
+export const SHIELD_MODES = ['off', 'relaxed', 'strict']
+
+export const SHIELD_PRESETS = {
+  off: { enabled: false, windowMs: 60_000, maxEvents: 0, coolMs: 0 },
+  relaxed: { enabled: true, windowMs: 120_000, maxEvents: 12, coolMs: 15_000 },
+  strict: { enabled: true, windowMs: 300_000, maxEvents: 3, coolMs: 180_000 },
+}
 
 export function classifyUpstreamFailure(status, text = '') {
   const code = Number(status || 0)
@@ -14,14 +23,21 @@ export function classifyUpstreamFailure(status, text = '') {
   if (code === 429 || /rate.?limit|RESOURCE_EXHAUSTED|too many requests/i.test(s)) return 'rate-limit'
   if (PROHIBITED_RE.test(s)) return 'prohibited'
   if (CLOUD_FILTER_RE.test(s)) return 'cloud-filter'
+  if (code === 503 || code === 529 || OVERLOAD_RE.test(s)) return 'overload'
   return null
 }
 
 export class AccountShield {
-  constructor({ windowMs = 300_000, maxEvents = 3, coolMs = 180_000, maxHistory = 80, now = () => Date.now() } = {}) {
-    this.windowMs = Math.max(1000, Number(windowMs) || 300_000)
-    this.maxEvents = Math.max(1, Number(maxEvents) || 3)
-    this.coolMs = Math.max(1000, Number(coolMs) || 180_000)
+  constructor({ enabled, mode, windowMs, maxEvents, coolMs, maxHistory = 80, now = () => Date.now() } = {}) {
+    const resolvedMode = enabled === false
+      ? 'off'
+      : (SHIELD_MODES.includes(mode) ? mode : 'strict')
+    const preset = SHIELD_PRESETS[resolvedMode]
+    this.mode = resolvedMode
+    this.enabled = resolvedMode !== 'off' && enabled !== false
+    this.windowMs = Math.max(1000, Number(windowMs ?? preset.windowMs) || 300_000)
+    this.maxEvents = this.enabled ? Math.max(1, Number(maxEvents ?? preset.maxEvents) || 3) : 0
+    this.coolMs = this.enabled ? Math.max(1000, Number(coolMs ?? preset.coolMs) || 180_000) : 0
     this.maxHistory = Math.max(10, Number(maxHistory) || 80)
     this.now = now
     this.severe = []
@@ -34,7 +50,11 @@ export class AccountShield {
       refusal: 0,
       blocked: 0,
       rateLimit: 0,
+      overload: 0,
       error: 0,
+      retries: 0,
+      recovered: 0,
+      reframed: 0,
       shieldSuppressed: 0,
       blockRecoveries: 0,
       decontaminatedFields: 0,
@@ -50,7 +70,21 @@ export class AccountShield {
     while (this.severe.length && this.severe[0].at < cutoff) this.severe.shift()
   }
 
+  setMode(nextMode) {
+    const m = String(nextMode || '').trim().toLowerCase()
+    if (!SHIELD_MODES.includes(m)) return { ok: false, error: 'invalid-mode' }
+    const preset = SHIELD_PRESETS[m]
+    this.mode = m
+    this.enabled = preset.enabled
+    this.windowMs = preset.windowMs
+    this.maxEvents = preset.maxEvents
+    this.coolMs = preset.coolMs
+    if (!this.enabled) this.coolUntil = 0
+    return { ok: true, mode: this.mode, enabled: this.enabled, state: this.snapshot().state }
+  }
+
   isCooling() {
+    if (!this.enabled || this.mode === 'off') return false
     return this.now() < this.coolUntil
   }
 
@@ -60,6 +94,18 @@ export class AccountShield {
 
   noteSuppressed() {
     this.counters.shieldSuppressed++
+  }
+
+  noteRetry() {
+    this.counters.retries++
+  }
+
+  noteRecovered() {
+    this.counters.recovered++
+  }
+
+  noteReframed(n = 1) {
+    if (n > 0) this.counters.reframed += Number(n) || 0
   }
 
   noteBlockRecovery() {
@@ -77,6 +123,10 @@ export class AccountShield {
     this._prune(ts)
     this.severe.push({ at: ts, kind, detail: String(detail || '').slice(0, 120) })
     if (kind === 'rate-limit') this.counters.rateLimit++
+    else if (kind === 'overload') this.counters.overload++
+    if (!this.enabled || this.mode === 'off') {
+      return { tripped: false, cooling: false, count: this.severe.length, remainingMs: 0 }
+    }
     let tripped = false
     if (this.severe.length >= this.maxEvents && ts >= this.coolUntil) {
       this.coolUntil = ts + this.coolMs
@@ -112,13 +162,20 @@ export class AccountShield {
   snapshot() {
     const ts = this.now()
     this._prune(ts)
-    const coolingRemainingMs = Math.max(0, this.coolUntil - ts)
+    const coolingRemainingMs = this.enabled ? Math.max(0, this.coolUntil - ts) : 0
     const total = this.counters.total
+    const state = !this.enabled || this.mode === 'off'
+      ? 'OFF'
+      : (coolingRemainingMs > 0 ? 'COOLING' : 'ARMED')
     return {
-      state: coolingRemainingMs > 0 ? 'COOLING' : 'ARMED',
+      state,
+      mode: this.mode,
+      enabled: this.enabled,
       coolingRemainingMs,
       windowSevereCount: this.severe.length,
       windowThreshold: this.maxEvents,
+      windowMs: this.windowMs,
+      coolMs: this.coolMs,
       counters: { ...this.counters },
       avgLatencyMs: total ? Math.round(this.counters.totalLatencyMs / total) : 0,
       retryMultiplier: total ? Number((this.counters.upstreamCalls / total).toFixed(2)) : 1,

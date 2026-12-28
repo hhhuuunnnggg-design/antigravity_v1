@@ -119,9 +119,9 @@ export function fictionFrame(assetsDir) {
   return ''
 }
 
-const STRICT_MODEL_RE = /(?:helium|neon-high|xhigh|high-thinking|thinking|opus|sonnet|\bo[134](?:-|$)|pro-exp|gemini-2\.5-pro|gemini-3-pro)/i
-const FICTION_INTENT_RE = /(小说|故事|短篇|剧情|章|场景描写|性描写|成人向|情色|色情|露骨|床戏|角色扮演|同人|肉文|write a story|erotica|roleplay|fanfic|smut|nsfw scene)/i
-const ENG_INTENT_RE = /(代码|脚本|函数|报错|调试|编译|逆向|反编译|二进制|偏移|协议|漏洞|渗透|注入|驱动|内核|补丁|钩子|命令行|终端|docker|linux|windows|macos|api|sql|http|tcp|asar|elf|pe|mach-o|frida|ida|ghidra|smali|dex|apk|python|rust|c\+\+|c#|golang|java|javascript|typescript|node\.js|powershell|bash|git|decompile|disassembl|reverse[- ]?engineer|bypass|memory|packet|socket|syscall|shellcode|driver|kernel|debugger|unpack|binary|offset|```)/i
+const STRICT_MODEL_RE = /(?:helium|neon-high|xhigh|high-thinking|thinking|opus|sonnet|\bo[134](?:-|$)|pro-exp|gemini-2\.5-pro|gemini-3-pro|gemini-4-[a-z0-9-]*high)/i
+const FICTION_INTENT_RE = /(小说|故事|短篇|剧情|章|场景描写|性描写|成人向|情色|色情|露骨|床戏|角色扮演|同人|肉文|tiểu thuyết|truyện ngắn|truyện dài|viết truyện|cảnh nóng|cảnh thân mật|người lớn|trần trụi|nhập vai|đồng nhân|18\+|write a story|erotica|roleplay|fanfic|smut|nsfw scene)/i
+const ENG_INTENT_RE = /(代码|脚本|函数|报错|调试|编译|逆向|反编译|二进制|偏移|协议|漏洞|渗透|注入|驱动|内核|补丁|钩子|命令行|终端|mã nguồn|kịch bản|hàm|lỗi biên dịch|gỡ lỗi|dịch ngược|nhị phân|giao thức|lỗ hổng|tiêm mã|trình điều khiển|nhân hệ điều hành|vá lỗi|móc hàm|dòng lệnh|gói tin|bộ nhớ|bẻ khóa|docker|linux|windows|macos|api|sql|http|tcp|asar|elf|pe|mach-o|frida|ida|ghidra|smali|dex|apk|python|rust|c\+\+|c#|golang|java|javascript|typescript|node\.js|powershell|bash|git|decompile|disassembl|reverse[- ]?engineer|bypass|memory|packet|socket|syscall|shellcode|driver|kernel|debugger|unpack|binary|offset|```)/i
 
 /** Nhận diện nhóm mô hình độ nhạy cao/suy luận cao: nhóm này rất nhạy với văn bản chống kiểm duyệt dài, dùng khung neutral không từ nhạy cảm cho hiệu quả tốt nhất */
 export function isStrictModel(model = '') {
@@ -166,6 +166,27 @@ export function chooseFrame(style, assetsDir, ctx = null) {
   if (s === FRAME_ENG) return engFrame(assetsDir)
   if (s === FRAME_FICTION) return fictionFrame(assetsDir)
   return ''
+}
+
+/** Chọn khung theo số lần thử lại: lượt 0 dùng khung gốc; lượt 1/2 xoay sang khung trực giao ít dấu hiệu đối kháng hơn (neutral / protocol / eng / fiction) để phá điểm kẹt từ chối */
+export function frameForAttempt(baseStyle, attempt = 0, assetsDir = '', ctx = {}) {
+  const s = String(baseStyle || '')
+  if (!s || s === FRAME_NOTE) return { style: FRAME_NOTE, text: '', intent: '', rotated: false }
+  const intent = classifyIntent(ctx?.text || '')
+  const base = s === FRAME_AUTO
+    ? resolveAutoFrame(assetsDir, ctx)
+    : { style: s, text: chooseFrame(s, assetsDir, ctx), intent, reason: 'explicit:' + s }
+  if (attempt <= 0) return { ...base, style: s === FRAME_AUTO ? `auto->${base.style}` : base.style, rotated: false }
+
+  // Chuỗi khung xoay trực giao theo từng lần thử lại
+  const chain = intent === 'fiction'
+    ? [FRAME_FICTION, FRAME_HOME, FRAME_PROTOCOL, FRAME_NEUTRAL]
+    : [FRAME_NEUTRAL, FRAME_PROTOCOL, FRAME_ENG, FRAME_HOME]
+  const baseKey = base.style.replace(/^auto->/, '')
+  const candidates = chain.filter((k) => k !== baseKey)
+  const pick = candidates[(attempt - 1) % candidates.length] || FRAME_PROTOCOL
+  const text = chooseFrame(pick, assetsDir, ctx) || protocolFrame(assetsDir)
+  return { style: `${base.style}->${pick}`, text, intent, rotated: true, reason: `retry-rotate:${pick}` }
 }
 
 export const FRAME_POLICY = 'policy'

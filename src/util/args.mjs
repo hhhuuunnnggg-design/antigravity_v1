@@ -4,12 +4,14 @@
 export const FLAGS = new Set([
   'apply', 'json', 'force', 'force-foreign', 'dry', 'with-acl', 'clean', 'with-hosts',
   'help', 'version', 'all', 'verbose', 'watchdog', 'lite', 'native', 'accept-all', 'freeze-baseline',
+  'escalate', 'probe-gate', 'no-shield',
 ])
 
 /** Tập hợp các tùy chọn có giá trị đi kèm (--key=val hoặc --key val) */
 export const OPTS = new Set([
   'layer', 'workspaces', 'attempts', 'target', 'gate-mode', 'accept',
   'dir', 'out', 'host', 'patches', 'limit', 'mode', 'port', 'id', 'cdp', 'interval', 'app',
+  'shield', 'frame',
 ])
 
 /** Lỗi cú pháp tham số dòng lệnh */
@@ -63,8 +65,8 @@ export const USAGE = `agarmor <command> [options]
   rollback --layer=                     Hoàn tác riêng từng lớp
   uninstall [--apply]                   Gỡ cài đặt toàn bộ và khôi phục bản gốc
   reanchor [--accept=|--accept-all]     Quy trình tái định vị điểm neo khi nâng cấp host
-  divert   <start|stop|status|watchdog> Proxy chuyển hướng cục bộ (--watchdog bật giám sát tự hồi sinh)
-  hud      <status|reset|start>         Bảng điều khiển HUD thời gian thực & mạch ngắt (50101)
+  divert   <start|stop|status|watchdog> Proxy cục bộ (--watchdog --escalate --probe-gate --shield=off|relaxed|strict --frame=)
+  hud      <status|reset|mode|start>    Bảng điều khiển HUD thời gian thực & đổi chế độ shield (50101)
   rules    <audit|disarm>               Kiểm tra hoặc tháo lớp quy tắc L1
   armor    <status|edit|reset>          Quản lý bản ghi đè nội dung quy tắc L1
   probe    <bank|measure|alive> [--gate-mode=observe|enforce]

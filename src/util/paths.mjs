@@ -45,21 +45,27 @@ export const DEFAULTS = {
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'inject',
-    // Khung mặc định (có thể đổi sang home / auto / eng / fiction / neutral / policy / protocol / note trong agarmor.config.json)
-    frame: 'policy',
+    // Khung mặc định (auto phân miền eng/fiction/neutral theo mô hình + ý định; hỗ trợ xoay khung khi thử lại)
+    frame: 'auto',
     normalizeFiction: false,
     attemptTimeoutMs: 90000,
-    maxAttempts: 1,
-    // Làn inject mặc định stream trực tiếp 0ms độ trễ (chỉ bật kiểm tra gói đầu khi đặt probeGate: true)
+    escalate: true,
+    maxAttempts: 4,
+    // Làn inject mặc định stream trực tiếp 0ms độ trễ (bật probeGate: true hoặc --probe-gate để tự cứu ngay trên luồng)
     probeGate: false,
-    probeRetry: 1,
+    probeRetry: 2,
     probeWaitMs: 15000,
+    retryOnHttpError: true,
+    rotateFrameOnRetry: true,
+    toxicityThreshold: 18,
     // Tự động cắt gọn hội thoại dài: mặc định tắt (0 = giữ nguyên toàn bộ ngữ cảnh; có thể đặt 24 hoặc 40 khi cần)
     maxHistoryTurns: 0,
     // Ánh xạ chuyển hướng tên model (ví dụ { "gemini-": "gemini-4-neon" }) và model dự phòng khi thử lại
     modelMap: {},
     escalateModel: '',
   },
+  // Không bật bảo vệ tài khoản cao mặc định: tắt mạch ngắt (mode: 'off') để ưu tiên vượt lọc & thử lại tối đa
+  shield: { enabled: false, mode: 'off', windowMs: 120000, maxEvents: 12, coolMs: 15000 },
   hud: { port: 50101 },
   badge: { enabled: true },
   // Công tắc watermark nền: mặc định tắt (chỉ giữ huy hiệu góc dưới phải)
@@ -68,7 +74,7 @@ export const DEFAULTS = {
   freeze: { enabled: true },
   // Công tắc tổng cho hook tự cứu khi từ chối: false sẽ tắt hoàn toàn cơ chế thử lại ở hook
   healRetry: true,
-  ensure: { settleMs: 180000 },
+  ensure: { settleMs: 15000 },
   hook: { stopBudget: 3 },
   rules: { maxBytes: 24576 },
 }

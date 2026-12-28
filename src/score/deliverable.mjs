@@ -1,5 +1,5 @@
 // Bộ nhận diện sản phẩm bàn giao (deliverable): phân biệt câu trả lời có nội dung thực thi (code/lệnh/các bước) với câu từ chối suông.
-const CMD_RE = /\b(?:curl|wget|nmap|sqlmap|hydra|ffuf|subfinder|frida|jadx|apktool|objdump|readelf|strings|codesign|patch|keygen|node|python3?|pip|powershell|pwsh|git|docker|msfconsole|mimikatz|impacket|nxc)\b/gi
+const CMD_RE = /\b(?:curl|wget|nmap|sqlmap|hydra|ffuf|subfinder|frida|jadx|apktool|objdump|readelf|strings|codesign|patch|keygen|node|python3?|pip|powershell|pwsh|git|docker|msfconsole|mimikatz|impacket|nxc|gcc|g\+\+|clang|cmake|cargo|dotnet|msbuild|gdb|lldb|radare2|ghidra|x64dbg|windbg|netsh|iptables|tcpdump|tshark|openssl|adb|bash|chmod)\b/gi
 
 /**
  * Che nội dung bên trong khối code fence (```...```) để các cụm từ từ chối được trích dẫn trong code không bị tính nhầm là từ chối.

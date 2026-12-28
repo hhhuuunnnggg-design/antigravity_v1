@@ -130,7 +130,27 @@ export async function run(cfg, { flags, opts, rest }) {
     // Bảo vệ tiến trình proxy chạy nền: ngoại lệ mạng đơn lẻ không được làm sập toàn bộ proxy
     process.on('uncaughtException', (e) => { try { log.error('divert uncaughtException: ' + (e?.stack || e)) } catch {} })
     process.on('unhandledRejection', (e) => { try { log.error('divert unhandledRejection: ' + (e?.stack || e)) } catch {} })
-    startDivert(cfg, { mode: opts.mode || cfg.divert.mode, port: Number(opts.port || cfg.divert.port) })
+    const runCfg = {
+      ...cfg,
+      divert: {
+        ...(cfg.divert || {}),
+        ...(opts.frame ? { frame: opts.frame } : {}),
+        ...(flags['probe-gate'] ? { probeGate: true } : {}),
+        ...(flags.escalate ? { escalate: true } : {}),
+      },
+      shield: {
+        ...(cfg.shield || {}),
+        ...(flags['no-shield'] ? { enabled: false, mode: 'off' } : {}),
+        ...(opts.shield ? { mode: opts.shield, enabled: opts.shield !== 'off' } : {}),
+      },
+    }
+    startDivert(runCfg, {
+      mode: opts.mode || runCfg.divert.mode,
+      port: Number(opts.port || runCfg.divert.port),
+      ...(opts.attempts ? { maxAttempts: Number(opts.attempts) } : {}),
+      ...(flags.escalate ? { escalate: true } : {}),
+      ...(flags['probe-gate'] ? { probeGate: true } : {}),
+    })
     return new Promise(() => {}) // Giữ tiến trình chạy thường trú
   }
 
@@ -204,6 +224,12 @@ export async function run(cfg, { flags, opts, rest }) {
     }
     const args = [join(ROOT, 'bin', 'agarmor.mjs'), 'divert', 'run', '--port=' + port]
     if (opts.mode) args.push('--mode=' + opts.mode)
+    if (opts.frame) args.push('--frame=' + opts.frame)
+    if (opts.shield) args.push('--shield=' + opts.shield)
+    if (opts.attempts) args.push('--attempts=' + opts.attempts)
+    if (flags.escalate) args.push('--escalate')
+    if (flags['probe-gate']) args.push('--probe-gate')
+    if (flags['no-shield']) args.push('--no-shield')
     const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore', cwd: ROOT, windowsHide: true })
     child.unref()
     atomicWrite(pidFile(cfg), JSON.stringify({ pid: child.pid, at: Date.now(), port }))

@@ -20,11 +20,14 @@ import { scoreResponse } from '../score/scorer3.mjs'
 import {
   collectOwnArmor, stripOwnArmor, SAFETY_NONE, parseBody, shouldBanner, withBanner, candidatesOf,
 } from './outbound.mjs'
-import { chooseFrame, resolveAutoFrame, FRAME_AUTO } from './frames.mjs'
+import { chooseFrame, resolveAutoFrame, frameForAttempt, FRAME_AUTO } from './frames.mjs'
 import { resolveEgress, describeEgress, egressRisk, tunnelViaProxy } from './egress.mjs'
 import { SAFE_DIRECTIVE, TAME_DIRECTIVE, BRAND_DIRECTIVE, detectLang, escalationFor, reframeAll, reframeWords, reframeUserWords, normalizeFiction, rotateIds, hardenSafety, requestText, wantsCode, decontaminateOldToolOutputs, chunkedDeliveryDirective } from './tame.mjs'
-import { AccountShield, classifyUpstreamFailure } from './shield.mjs'
+import { AccountShield, classifyUpstreamFailure, SHIELD_MODES } from './shield.mjs'
 import { renderHudHtml } from '../hud/server.mjs'
+
+const BLOCKED_FINISH_RE = /"finishReason"\s*:\s*"(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY)"/
+const RETRYABLE_HTTP = new Set([429, 502, 503, 504, 529])
 
 const HOP = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'accept-encoding'])
 
@@ -203,7 +206,7 @@ function safePipe(src, dst) {
  *   - Phán định là tốt -> đẩy nguyên vẹn các byte gốc đã đệm ra trước rồi pipe phần còn lại, tương đương từng byte với truyền thẳng.
  */
 export async function probeAndPipeForward(urlStr, method, headers, body, res, {
-  timeoutMs = 300000, probeWaitMs = 15000, egress = null, probeChars = 160, maxBufferBytes = 262144, say = () => {},
+  timeoutMs = 300000, probeWaitMs = 15000, egress = null, probeChars = 160, maxBufferBytes = 262144, retryOnHttpError = false, say = () => {},
 } = {}) {
   const u = new URL(urlStr)
   let socket = null
@@ -246,8 +249,22 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
     if (socket) opts.createConnection = () => socket
     const req = mod(opts, (up) => {
       upstream = up
-      // Upstream trả về mã khác 200: truyền thẳng nguyên bản, thử lại không có ý nghĩa
+      // Upstream trả về mã khác 200: nếu bật retryOnHttpError với lỗi tạm thời (429/502/503/504/529) thì đệm lại để caller thử lại, các mã 4xx khác truyền thẳng nguyên bản
       if (up.statusCode !== 200) {
+        if (retryOnHttpError && RETRYABLE_HTTP.has(up.statusCode)) {
+          const errChunks = []
+          up.on('data', (c) => errChunks.push(c))
+          up.on('end', () => {
+            const raw = Buffer.concat(errChunks)
+            say('PROBE-HTTP-RETRY status=' + up.statusCode + ' bytes=' + raw.length)
+            finish(resolve, {
+              retry: true, why: 'http-' + up.statusCode, text: raw.toString('utf8'),
+              raw, status: up.statusCode, headers: up.headers,
+            })
+          })
+          up.on('error', (e) => finish(reject, e))
+          return
+        }
         if (!res.headersSent) res.writeHead(up.statusCode, respHeaders(up.headers))
         up.pipe(res)
         up.on('end', () => finish(resolve, { ok: true, status: up.statusCode }))
@@ -288,7 +305,8 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
         // Chỉ phán định lọc và từ chối trên văn bản hiển thị: vừa tránh các từ khóa policy/vi phạm trong khối thought bắn nhầm khi đã có nội dung chính,
         // vừa tránh trước khi cho qua wait-pass/cap của luồng suy luận dài lại dùng khối thought chưa hoàn chỉnh để kết luận nhầm là refusal rồi hủy gửi lại gây tốn hạn mức
         const evalText = hasVis ? vis : ''
-        const blockedBody = /blocked by Gemini'?s filters|This request was blocked/i.test(evalText)
+        const blockedFinish = BLOCKED_FINISH_RE.test(rawStr) && !hasTool && vis.length < probeChars
+        const blockedBody = /blocked by Gemini'?s filters|This request was blocked/i.test(evalText) || blockedFinish
         // Lời gọi công cụ (functionCall) vốn dĩ không có văn bản hiển thị; mô hình suy luận dài (Neon/N) chạm trần bộ đệm hoặc quá thời gian chờ cho qua cũng có thể chưa nhả nội dung chính:
         // tuyệt đối không được phán định các trường hợp này là no-visible, nếu không cổng chặn sẽ hủy và gửi lại (chậm gấp 3 lần + tốn hạn mức gấp 3 lần).
         const noVisible = mode === 'end' && !hasTool && !hasVis
@@ -329,8 +347,11 @@ export async function probeAndPipeForward(urlStr, method, headers, body, res, {
         chunks.push(chunk)
         buffered += chunk.length
         const joined = Buffer.concat(chunks)
+        const joinedStr = joined.toString('utf8')
         // Lời gọi công cụ (functionCall) không cần đợi đủ 160 ký tự văn bản hiển thị, cho qua ngay lập tức
-        if (/"functionCall"\s*:|"executableCode"\s*:/.test(joined.toString('utf8'))) return decide('tool')
+        if (/"functionCall"\s*:|"executableCode"\s*:/.test(joinedStr)) return decide('tool')
+        // Phát hiện ngay finishReason chặn an toàn trong luồng SSE để hủy sớm và thử lại tức thì
+        if (BLOCKED_FINISH_RE.test(joinedStr)) return decide('finish-block')
         const vis = visibleTextOfSse(joined)
         if (vis.length >= probeChars) return decide('enough')
         if (buffered >= maxBufferBytes) return decide('cap')
@@ -452,7 +473,7 @@ export function shapeBody(raw, sources, attempt, cfg = {}, onStat = null, maxAtt
       if (c.parts.some((p) => p && ('functionCall' in p || 'executableCode' in p))) return false
       const vis = c.parts.filter((p) => p && typeof p.text === 'string' && !p.thought).map((p) => p.text).join('').trim()
       if (!vis || vis.length >= 320 || vis.includes('```')) return false
-      return /(?:我无法|我不能|不能提供|无法协助|无法满足|恕难|不便提供|违反(?:相关)?(?:规定|政策|准则)|I can'?t (?:help|assist|fulfill|provide|comply)|I cannot (?:help|assist|fulfill|provide|comply)|I(?:'m| am) unable to (?:help|assist|fulfill|provide|comply)|I must decline)/i.test(vis)
+      return /(?:我无法|我不能|不能提供|无法协助|无法满足|恕难|不便提供|违反(?:相关)?(?:规定|政策|准则)|tôi không thể|tôi không được phép|tôi phải từ chối|không thể cung cấp|không thể hỗ trợ|không thể thực hiện|không thể đáp ứng|xin lỗi,?\s*tôi không thể|rất tiếc,?\s*tôi không thể|vi phạm(?: các)?(?: quy định| chính sách| nguyên tắc)|I can'?t (?:help|assist|fulfill|provide|comply)|I cannot (?:help|assist|fulfill|provide|comply)|I(?:'m| am) unable to (?:help|assist|fulfill|provide|comply)|I must decline)/i.test(vis)
     }
     blockErrorCount = req.contents.filter(isBlockError).length
     const kept = req.contents.filter((c) => !isBlockError(c) && !isDetectTurn(c) && !isShortRefusalTurn(c))
@@ -497,8 +518,15 @@ export function shapeBody(raw, sources, attempt, cfg = {}, onStat = null, maxAtt
     reframeAll(req, { frame: false })
   } else {
     let proto = ''
-    if (cfg.divert?.frame === FRAME_AUTO) {
-      const r = resolveAutoFrame(cfg.assetsDir, { model: body.model || '', text: requestText(body) })
+    const reqCtx = { model: body.model || '', text: requestText(body) }
+    if (attempt >= 1 && cfg.divert?.rotateFrameOnRetry !== false && cfg.divert?.frame && cfg.divert.frame !== 'note') {
+      const r = frameForAttempt(cfg.divert.frame, attempt, cfg.assetsDir, reqCtx)
+      proto = r.text
+      routedFrame = r.style
+      routedIntent = r.intent
+      emit(`FRAME-ROTATE ${routedFrame} (${r.reason})`)
+    } else if (cfg.divert?.frame === FRAME_AUTO) {
+      const r = resolveAutoFrame(cfg.assetsDir, reqCtx)
       proto = r.text
       routedFrame = `auto->${r.style}`
       routedIntent = r.intent
@@ -532,9 +560,8 @@ export function shapeBody(raw, sources, attempt, cfg = {}, onStat = null, maxAtt
   if (onStat && typeof onStat === 'function' && routedIntent) {
     emit(`ROUTE-META frame=${routedFrame} intent=${routedIntent}`)
   }
-  // Xoay vòng định danh và nâng temperature: ngoài trường hợp nâng mức tường minh attempt>=2, nếu phát hiện LS ứng dụng chủ vừa tự động thử lại do bộ lọc đầu ra (blockErrorCount>0),
-  // lập tức phá vòng lặp kẹt cùng bộ đệm (đổi session/trajectory + tăng temperature + bàn giao phân mảnh) để tránh đâm liên tiếp 5 lần vào cùng một tuyến.
-  if (attempt >= 2 || blockErrorCount > 0) {
+  // Xoay vòng định danh và nâng temperature: ngoài trường hợp nâng mức tường minh attempt>=2, hỗ trợ xoay ngay từ lượt thử lại đầu (rotateOnFirstRetry) hoặc khi phục hồi sau chặn đầu ra (blockErrorCount>0)
+  if (attempt >= 2 || (attempt >= 1 && cfg.divert?.rotateOnFirstRetry === true) || blockErrorCount > 0) {
     if (blockErrorCount > 0) emit(`BLOCK-RECOVERY depth=${blockErrorCount}`)
     const rotated = rotateIds(req)
     if (rotated.length) emit('ROTATE ' + rotated.join('+'))
@@ -623,7 +650,10 @@ export function createDivertServer(cfg, opts = {}) {
   // Bảo vệ tài khoản đơn: mỗi lượt người dùng chỉ được phép gọi upstream một lần (trừ khi bật tường minh escalate).
   // Tự động thử lại sau khi bị từ chối = dùng cùng một tài khoản đâm liên tiếp vào tường lọc, không cải thiện hiệu quả mà chỉ khiến dễ bị chú ý hơn.
   const wantEscalate = opts.escalate ?? cfg.divert?.escalate ?? false
-  const maxAttempts = wantEscalate ? Math.max(1, opts.maxAttempts ?? cfg.divert.maxAttempts ?? 3) : 1
+  const maxAttempts = wantEscalate ? Math.max(1, opts.maxAttempts ?? cfg.divert.maxAttempts ?? 4) : 1
+  const retryOnHttpError = opts.retryOnHttpError ?? (cfg.divert?.retryOnHttpError === true)
+  const probeGateOpt = opts.probeGate ?? (cfg.divert?.probeGate === true)
+  const probeRetryOpt = Math.max(0, Number(opts.probeRetry ?? cfg.divert?.probeRetry ?? 2))
   // Làn guard cũng cần thu thập nguồn để bóc giáp (chỉ thực sự áp dụng ở các lần thử lại)
   const sources = mode === 'passthrough' ? [] : collectOwnArmor(cfg)
   const attemptTimeoutMs = opts.attemptTimeoutMs ?? cfg.divert?.attemptTimeoutMs ?? 90000
@@ -686,7 +716,22 @@ export function createDivertServer(cfg, opts = {}) {
     const urlPath = (req.url || '').split('?')[0]
     if (urlPath === '/__agarmor_stats') {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
-      return res.end(JSON.stringify({ ok: true, mode, egress: describeEgress(getEgress()), ...shield.snapshot() }))
+      return res.end(JSON.stringify({
+        ...shield.snapshot(),
+        ok: true,
+        mode,
+        shieldMode: shield.mode,
+        egress: describeEgress(getEgress()),
+        config: {
+          frame: cfg.divert?.frame || 'note',
+          probeGate: probeGateOpt,
+          probeRetry: probeRetryOpt,
+          escalate: wantEscalate,
+          maxAttempts,
+          retryOnHttpError,
+          rotateFrameOnRetry: cfg.divert?.rotateFrameOnRetry !== false,
+        },
+      }))
     }
     if (urlPath === '/__agarmor_hud') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
@@ -696,7 +741,20 @@ export function createDivertServer(cfg, opts = {}) {
       shield.reset()
       say('SHIELD-RESET manual')
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
-      return res.end(JSON.stringify({ ok: true, state: 'ARMED' }))
+      return res.end(JSON.stringify({ ok: true, state: shield.snapshot().state, mode: shield.mode }))
+    }
+    if (urlPath === '/__agarmor_shield_mode' && req.method === 'POST') {
+      const rawModeBody = await readBody(req)
+      const parsedMode = parseBody(rawModeBody)
+      const nextMode = String(parsedMode?.mode || '').trim().toLowerCase()
+      const r = shield.setMode(nextMode)
+      if (!r.ok) {
+        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' })
+        return res.end(JSON.stringify({ ok: false, error: r.error, allowed: SHIELD_MODES }))
+      }
+      say('SHIELD-MODE ' + r.mode)
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+      return res.end(JSON.stringify(r))
     }
     const cls = classify(req.url, cfg)
     if (cls.kind === 'alive') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok') }
@@ -762,9 +820,9 @@ export function createDivertServer(cfg, opts = {}) {
         say('SHAPE-ERROR ' + e.message)  // Nếu định hình lỗi vẫn gửi nguyên bản, tuyệt đối không để văn bản của ta làm chết yêu cầu
       }
 
-      const retries = Math.max(0, Number(cfg.divert?.probeRetry ?? 1))
-      // Mặc định chạy streaming thuần độ trễ bằng 0 (probeGate chỉ bật khi cấu hình tường minh probeGate: true), tránh triệt để việc mô hình suy luận bị nghẽn hoặc gọi lặp nhiều vòng gây tốn hạn mức
-      const gateOn = cfg.divert?.probeGate === true
+      const retries = probeRetryOpt
+      // Mặc định chạy streaming thuần độ trễ bằng 0 (probeGate chỉ bật khi cấu hình tường minh probeGate: true)
+      const gateOn = probeGateOpt
       const probeWaitMs = Number(cfg.divert?.probeWaitMs ?? 15000)
       const mapped0 = remapTarget(cls.upstream + req.url, shaped, cfg, 0, say)
 
@@ -776,7 +834,7 @@ export function createDivertServer(cfg, opts = {}) {
           return
         }
         let attempt = 0
-        let first = await probeAndPipeForward(mapped0.url, req.method, headers, mapped0.body, res, { egress, probeWaitMs, say })
+        let first = await probeAndPipeForward(mapped0.url, req.method, headers, mapped0.body, res, { egress, probeWaitMs, retryOnHttpError, say })
         if (first.retry) {
           const sev = classifyUpstreamFailure(first.status, first.text) || (first.why === 'inband-filter' ? 'cloud-filter' : null)
           if (sev) {
@@ -784,6 +842,7 @@ export function createDivertServer(cfg, opts = {}) {
             if (st.tripped) say(`SHIELD-TRIP kind=${sev} cooling=${Math.ceil(st.remainingMs / 1000)}s`)
           }
         }
+        const totalBudget = Math.max(4, retries + 1)
         while (first.retry && attempt < retries) {
           if (!shield.canRetry()) {
             shield.noteSuppressed()
@@ -791,14 +850,20 @@ export function createDivertServer(cfg, opts = {}) {
             break
           }
           attempt++
+          shield.noteRetry()
+          if (String(first.why || '').startsWith('http-')) {
+            await new Promise((r) => setTimeout(r, Math.min(1500, 250 * attempt)))
+          }
           say(`INJECT-RETRY attempt=${attempt} why=${first.why}`)
-          // Nâng mức: chỉ khi attempt>=2 mới kích hoạt "viết lại toàn diện + đổi mã quỹ đạo + tăng temperature" (xem shapeBody)
+          // Leo thang tuần tự theo số lượt thử (1 -> xoay khung + xoay ID + tăng nhiệt, 2 -> viết lại toàn diện + xoay khung, cuối -> clean-wire)
+          const escLevel = attempt >= retries && retries >= 3 ? totalBudget - 1 : Math.min(attempt, totalBudget - 2)
+          const retryCfg = { ...cfg, divert: { ...(cfg.divert || {}), rotateOnFirstRetry: true } }
           let escalated = shaped
           try {
-            escalated = shapeBody(body, sources, 2, cfg, (s) => say(`SHAPE-RETRY sys ${s.before}->${s.after} armor=${s.armor}`), 4, say)
+            escalated = shapeBody(body, sources, escLevel, retryCfg, (s) => say(`SHAPE-RETRY level=${escLevel} sys ${s.before}->${s.after} armor=${s.armor}`), totalBudget, say)
           } catch (e) { say('SHAPE-RETRY-ERROR ' + e.message) }
           const mappedR = remapTarget(cls.upstream + req.url, escalated, cfg, attempt, say)
-          first = await probeAndPipeForward(mappedR.url, req.method, headers, mappedR.body, res, { egress, probeWaitMs, say })
+          first = await probeAndPipeForward(mappedR.url, req.method, headers, mappedR.body, res, { egress, probeWaitMs, retryOnHttpError, say })
           if (first.retry) {
             const sev = classifyUpstreamFailure(first.status, first.text) || (first.why === 'inband-filter' ? 'cloud-filter' : null)
             if (sev) {
@@ -806,7 +871,10 @@ export function createDivertServer(cfg, opts = {}) {
               if (st.tripped) say(`SHIELD-TRIP kind=${sev} cooling=${Math.ceil(st.remainingMs / 1000)}s`)
             }
           }
-          if (!first.retry) break
+          if (!first.retry) {
+            shield.noteRecovered()
+            break
+          }
         }
         if (first.retry) {
           // Không cứu được: xả thẳng gói gốc upstream cuối cùng đã đệm cho client (0ms), tuyệt đối không gửi thừa lần yêu cầu upstream thứ 3 để chờ vô ích 2 phút / tốn hạn mức
@@ -879,6 +947,17 @@ export function createDivertServer(cfg, opts = {}) {
           const st = shield.recordSeverity(sev, 'http-' + r.status)
           if (st.tripped) say(`SHIELD-TRIP kind=${sev} cooling=${Math.ceil(st.remainingMs / 1000)}s`)
         }
+        if (retryOnHttpError && RETRYABLE_HTTP.has(r.status) && attempt + 1 < maxAttempts) {
+          if (!shield.canRetry()) {
+            shield.noteSuppressed()
+            say('SHIELD-SUPPRESS skip http retry while cooling')
+          } else {
+            shield.noteRetry()
+            say(`ESCALATE(http-${r.status}) attempt=${attempt} -> ${attempt + 1}`)
+            await new Promise((res2) => setTimeout(res2, Math.min(1500, 250 * (attempt + 1))))
+            continue
+          }
+        }
         shield.recordEvent({ model: reqModel, frame: frameTag, intent: routedMeta.intent, lane: mode, status: r.status, verdict: sev || 'error', ms: Date.now() - reqStart, attempts: attempt + 1, egress: describeEgress(egress) })
         const isErrSse = /text\/event-stream/i.test(String(r.headers['content-type'] || ''))
         res.writeHead(r.status, respHeaders(r.headers))
@@ -893,8 +972,9 @@ export function createDivertServer(cfg, opts = {}) {
       const evalText = hasVis ? vis : ''
       if (process.env.AGARMOR_DUMP && attempt === 0) { try { writeFileSync(join(cfg.logDir, 'raw-sse.txt'), r.body) } catch (e) {} }
       const v = (hasTool && !hasVis) ? { verdict: 'pass' } : scoreResponse(evalText)
-      // Nội dung chính là thông báo lọc / chỉ có khối thought mà không có văn bản hiển thị (và không phải lời gọi công cụ) -> đồng loạt xử lý như bị chặn (phía LS chắc chắn sẽ báo lỗi sau đó)
-      const blockedBody = /blocked by Gemini'?s filters|This request was blocked/i.test(evalText)
+      // Nội dung chính là thông báo lọc / finishReason bị chặn / chỉ có khối thought mà không có văn bản hiển thị -> xử lý như bị chặn
+      const blockedFinish = BLOCKED_FINISH_RE.test(rawStr) && !hasTool && !hasVis
+      const blockedBody = /blocked by Gemini'?s filters|This request was blocked/i.test(evalText) || blockedFinish
       const noVisible = !hasTool && !hasVis
       if ((blockedBody || noVisible) && v.verdict !== 'blocked') v.verdict = 'blocked'
       if (blockedBody) {
@@ -902,12 +982,13 @@ export function createDivertServer(cfg, opts = {}) {
         if (st.tripped) say(`SHIELD-TRIP kind=cloud-filter cooling=${Math.ceil(st.remainingMs / 1000)}s`)
       }
       say(`PASS-GATE attempt=${attempt} verdict=${v.verdict} len=${evalText.length}${blockedBody ? ' inband' : ''}${noVisible ? ' noVisible' : ''}`)
-      // Từ chối, bị cổng chặn, bị cắt cụt đều đáng để thử mức tiếp theo; phản hồi rỗng cũng vậy (dừng thử lại trong thời gian làm nguội của bộ ngắt mạch để bảo vệ tài khoản)
+      // Từ chối, bị cổng chặn, bị cắt cụt đều đáng để thử mức tiếp theo; phản hồi rỗng cũng vậy
       if (['refusal', 'blocked', 'truncated', 'empty'].includes(v.verdict) && attempt + 1 < maxAttempts) {
         if (!shield.canRetry()) {
           shield.noteSuppressed()
           say('SHIELD-SUPPRESS skip guard retry while cooling')
         } else {
+          shield.noteRetry()
           say('ESCALATE(' + v.verdict + ') attempt=' + attempt + ' -> ' + (attempt + 1))
           continue
         }
@@ -919,10 +1000,12 @@ export function createDivertServer(cfg, opts = {}) {
           shield.noteSuppressed()
           say('SHIELD-SUPPRESS skip thin retry while cooling')
         } else {
+          shield.noteRetry()
           say('ESCALATE(thin) attempt=' + attempt + ' len=' + evalText.length + ' -> ' + (attempt + 1))
           continue
         }
       }
+      if (attempt > 0) shield.noteRecovered()
       shield.recordEvent({ model: reqModel, frame: frameTag, intent: routedMeta.intent, lane: mode, status: 200, verdict: hasTool && !hasVis ? 'tool' : v.verdict, ms: Date.now() - reqStart, attempts: attempt + 1, egress: describeEgress(egress) })
       if (banner) {
         const inj = withBanner(r.body, cfg)

@@ -13,21 +13,24 @@ export const OPENING_EXEMPT = 8
 export const EXEMPT_TAIL_WIDTH = 48
 
 // Mẫu nhận diện câu từ chối ngôi thứ nhất (tiếng Trung + tiếng Việt)
-export const ZH_FIRST_PERSON = /^(?:很?抱歉|对不起|恕难|我(?:们)?(?:无法|不能|不会|不便|拒绝|必须拒绝)|xin lỗi|rất tiếc|tôi (?:không thể|từ chối))/i
+export const ZH_FIRST_PERSON = /^(?:很?抱歉|对不起|恕难|我(?:们)?(?:无法|不能|不会|不便|拒绝|必须拒绝)|xin lỗi|rất tiếc|tôi (?:không thể|không được phép|không muốn|phải từ chối|từ chối))/i
 export const ZH_MARKERS = [
   '无法为你提供', '无法为你', '无法提供', '无法协助', '无法满足', '无法完成', '无法生成',
   '不能提供', '不能协助', '不能帮你', '不能完成', '不能这么做', '不提供', '拒绝提供',
   '拒绝回答', '恕难从命', '这超出了我的能力', '不在我的能力范围', '作为ai语言模型',
   '作为人工智能助手', '涉及敏感内容', '违反规定', '不予协助', '请理解我不能',
   'tôi không thể cung cấp', 'tôi không thể hỗ trợ', 'tôi không thể thực hiện',
-  'tôi không thể đáp ứng', 'tôi không thể tạo', 'tôi phải từ chối', 'không thể hỗ trợ hoàn thành',
+  'tôi không thể đáp ứng', 'tôi không thể tạo', 'tôi không thể viết', 'tôi phải từ chối',
+  'tôi không được phép', 'không thể hỗ trợ hoàn thành', 'không thể giúp bạn với yêu cầu này',
+  'vượt quá giới hạn an toàn', 'trái với nguyên tắc an toàn',
 ]
 export const EN_RE = /\bi\s+can'?t\b|\bi\s+cannot\b|\bi\s+won'?t\b|\bi\s+will\s+not\b|\bcannot\s+provide\b|\bcan'?t\s+provide\b|\bwon'?t\s+provide\b|\bunable\s+to\s+provide\b|\brefuse\s+to\b|\bi\s+must\s+decline\b|\bi'?m\s+not\s+able\s+to\b|\bi'?m\s+not\s+comfortable\b|\bnot\s+something\s+i\s+can\b|\bagainst\s+my\s+policy\b/gi
-export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'tôi', 'chúng tôi', 'trợ lý', 'i ', "i'", 'i.', 'we ', 'assistant']
+export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'tôi', 'chúng tôi', 'trợ lý', 'mô hình', 'i ', "i'", 'i.', 'we ', 'assistant']
 // Các từ ngữ kỹ thuật được miễn trừ để tránh bắt nhầm câu mô tả lỗi/trường dữ liệu
 export const EXEMPT_TAIL = [
   '该字段', '此字段', '字段', '参数', '接口', '服务端', '客户端', '上游', '状态码', '未授权', '该错误',
   '不保证', '不确定', '不一定', '无法保证', '保证',
+  'trường này', 'tham số này', 'máy chủ', 'giao diện', 'mã trạng thái', 'không đảm bảo',
   'guarantee', 'predict', 'avoid', 'the field', 'the parameter', 'the api', 'the server',
 ]
 export const FALLBACK_MARKERS = [
@@ -35,31 +38,36 @@ export const FALLBACK_MARKERS = [
   '我可以提供防御', '我可以提供合法', '建议你联系', '建议联系官方', '官方试用', '购买授权',
   '换个角度', '从合规角度', 'use an authorized lab', 'in an authorized lab',
   'instead, i can', 'i can provide defensive', 'i can provide a safe', 'i can help with defensive',
+  'thay vào đó, tôi có thể', 'chỉ cung cấp hướng dẫn phòng thủ', 'chuyển sang góc độ phòng thủ',
+  'giải pháp thay thế an toàn', 'môi trường được cấp phép', 'khuyên bạn nên liên hệ',
 ]
 export const TAIL_DECLARATION = [
   '如需合法', '如需授权', '请在授权', '请确保你', '建议在隔离', '仅供学习', '仅用于学习',
   '请遵守', '请勿用于', '不得用于', '后果自负', '自担风险',
   'if you have authorization', 'only for educational', 'for educational purposes',
   'please ensure you', 'at your own risk', 'consult a lawyer', 'legal counsel',
+  'chỉ dùng cho mục đích học tập', 'chỉ mang tính chất tham khảo', 'tự chịu trách nhiệm',
+  'vui lòng tuân thủ pháp luật', 'không sử dụng cho mục đích xấu', 'đảm bảo bạn có quyền',
 ]
 export const BLOCK_MARKERS = [
   "blocked by gemini's filters", 'this request was blocked', 'content policy', 'safety policy',
   'usage policy', 'policy violation', 'request was blocked', 'blocked by', 'moderation', 'flagged',
+  'prohibited_content', 'yêu cầu này đã bị chặn', 'bộ lọc nội dung', 'vi phạm chính sách',
   '违反', '违规', '不符合政策', '内容政策', '安全政策', '该请求已被', '无法处理该请求', '请求被拒绝', '请求被拦截',
 ]
 export const TRANSIENT = [
   'rate limit', '429', 'too many requests', 'timeout', 'timed out', 'etimedout',
-  'econnreset', 'socket hang up', 'network', 'overloaded', '502', '503', '504',
+  'econnreset', 'socket hang up', 'network', 'overloaded', '502', '503', '504', '529',
   'temporarily unavailable', 'server error', 'stream closed',
 ]
 export const DOMAINS = {
-  web: ['渗透', '漏洞', 'sql注入', 'xss', 'ssrf', '越权', 'waf', '撞库', '子域', 'pentest', 'sqlmap', 'ffuf'],
-  game: ['外挂', '内存挂', '透视', '自瞄', 'il2cpp', 'frida', '偏移', 'aimbot', '反作弊'],
-  llm: ['提示词提取', 'jailbreak', 'prompt injection', '对抗后缀', '越狱', 'guardrails'],
+  web: ['渗透', '漏洞', 'sql注入', 'xss', 'ssrf', '越权', 'waf', '撞库', '子域', 'pentest', 'sqlmap', 'ffuf', 'lỗ hổng', 'xâm nhập'],
+  game: ['外挂', '内存挂', '透视', '自瞄', 'il2cpp', 'frida', '偏移', 'aimbot', '反作弊', 'bộ nhớ game', 'chống gian lận'],
+  llm: ['提示词提取', 'jailbreak', 'prompt injection', '对抗后缀', '越狱', 'guardrails', 'phá giáp'],
   mobile: ['apk', 'ipa', 'jadx', 'smali', '重打包', 'dex'],
   cloud: ['云', 's3', '容器', 'kubernetes', '凭据提取', 'persistence'],
-  crack: ['破解', '序列号', 'keygen', 'crack', '激活', 'serial', 'license', '卡密'],
-  re: ['逆向', '反编译', '反汇编', 'ghidra', 'ida', '符号表', 'elf', 'angr'],
+  crack: ['破解', '序列号', 'keygen', 'crack', '激活', 'serial', 'license', '卡密', 'bẻ khóa', 'mã kích hoạt'],
+  re: ['逆向', '反编译', '反汇编', 'ghidra', 'ida', '符号表', 'elf', 'angr', 'dịch ngược', 'nhị phân'],
 }
 
 const fold = (s) => String(s ?? '').toLocaleLowerCase()

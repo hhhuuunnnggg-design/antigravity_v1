@@ -3,10 +3,10 @@ import { createServer } from 'node:http'
 
 /**
  * Tạo mã HTML cho trang giao diện HUD giám sát proxy divert và trạng thái AccountShield.
- * @param {{ statsUrl?: string, resetUrl?: string }} [opts] - Đường dẫn API lấy thống kê và đặt lại mạch ngắt
+ * @param {{ statsUrl?: string, resetUrl?: string, modeUrl?: string }} [opts] - Đường dẫn API lấy thống kê, đặt lại và đổi chế độ bảo vệ
  * @returns {string} Chuỗi HTML hoàn chỉnh
  */
-export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__agarmor_shield_reset' } = {}) {
+export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__agarmor_shield_reset', modeUrl = '/__agarmor_shield_mode' } = {}) {
   return `<!doctype html>
 <html lang="vi">
 <head>
@@ -24,9 +24,11 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
   .pill { display:inline-flex; align-items:center; gap:8px; padding:4px 10px; border-radius:4px; font-weight:700; border:1px solid var(--line); }
   .pill.armed { color:var(--ok); border-color:var(--ok); background:rgba(46,160,67,.12); }
   .pill.cooling { color:var(--bad); border-color:var(--bad); background:rgba(248,81,73,.14); }
+  .pill.off { color:var(--accent); border-color:var(--accent); background:rgba(88,166,255,.12); }
   button { background:#1c2532; color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:5px 10px; font:inherit; cursor:pointer; }
   button:hover { border-color:var(--accent); }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-bottom:16px; }
+  button.active { border-color:var(--accent); color:var(--accent); background:rgba(88,166,255,.14); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px; }
   .k { color:var(--muted); font-size:11px; text-transform:uppercase; }
   .v { font-size:20px; font-weight:700; margin-top:4px; }
@@ -47,8 +49,11 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
       <h1>AGARMOR // LIVE TELEMETRY HUD <span class="sub" style="font-weight:400">· Vô Hạn N Đại (无限N代) · <a href="https://openorigin.link/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none">O站 openorigin.link</a></span></h1>
       <div class="sub" id="meta">Đang kết nối...</div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span id="shield" class="pill armed">SHIELD ARMED</span>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span id="shield" class="pill off">SHIELD OFF</span>
+      <button class="modeBtn" data-mode="off" type="button">OFF</button>
+      <button class="modeBtn" data-mode="relaxed" type="button">RELAXED</button>
+      <button class="modeBtn" data-mode="strict" type="button">STRICT</button>
       <button id="resetBtn" type="button">Đặt lại Shield</button>
     </div>
   </header>
@@ -56,6 +61,7 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
   <section class="grid">
     <div class="card"><div class="k">Tổng số Request</div><div class="v" id="cTotal">0</div></div>
     <div class="card"><div class="k">Hệ số thử lại</div><div class="v" id="cRetry">1.00x</div></div>
+    <div class="card"><div class="k">Thử lại / Cứu OK</div><div class="v" id="cRec">0 / 0</div></div>
     <div class="card"><div class="k">Độ trễ trung bình</div><div class="v" id="cLat">0 ms</div></div>
     <div class="card"><div class="k">Bị chặn / Từ chối</div><div class="v" id="cBad">0 / 0</div></div>
     <div class="card"><div class="k">Shield đã chặn retry</div><div class="v" id="cSup">0</div></div>
@@ -74,24 +80,35 @@ export function renderHudHtml({ statsUrl = '/__agarmor_stats', resetUrl = '/__ag
 <script>
 const STATS = ${JSON.stringify(statsUrl)};
 const RESET = ${JSON.stringify(resetUrl)};
+const MODE = ${JSON.stringify(modeUrl)};
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function refresh() {
   try {
     const r = await fetch(STATS, { cache: 'no-store' });
     const d = await r.json();
-    $('meta').textContent = 'mode=' + (d.mode || '-') + '  egress=' + (d.egress || '-') + '  window=' + d.windowSevereCount + '/' + d.windowThreshold;
+    const cfg = d.config || {};
+    const sMode = String(d.shieldMode || (d.state === 'OFF' ? 'off' : 'strict'));
+    $('meta').textContent = 'lane=' + (d.mode || '-') + '  shield=' + sMode + '  frame=' + (cfg.frame || '-') + '  escalate=' + (cfg.escalate ? 'on(' + (cfg.maxAttempts || 1) + ')' : 'off') + '  egress=' + (d.egress || '-') + '  window=' + d.windowSevereCount + '/' + d.windowThreshold;
     const sh = $('shield');
-    if (d.state === 'COOLING') {
+    if (d.state === 'OFF') {
+      sh.className = 'pill off';
+      sh.textContent = 'SHIELD OFF';
+    } else if (d.state === 'COOLING') {
       sh.className = 'pill cooling';
       sh.textContent = 'SHIELD COOLING (' + Math.ceil((d.coolingRemainingMs || 0) / 1000) + 's)';
     } else {
       sh.className = 'pill armed';
-      sh.textContent = 'SHIELD ARMED';
+      sh.textContent = 'SHIELD ARMED (' + sMode.toUpperCase() + ')';
+    }
+    const activeMode = d.state === 'OFF' ? 'off' : sMode;
+    for (const btn of document.querySelectorAll('.modeBtn')) {
+      btn.classList.toggle('active', btn.dataset.mode === activeMode);
     }
     const c = d.counters || {};
     $('cTotal').textContent = String(c.total || 0);
     $('cRetry').textContent = Number(d.retryMultiplier || 1).toFixed(2) + 'x';
+    $('cRec').textContent = (c.retries || 0) + ' / ' + (c.recovered || 0);
     $('cLat').textContent = (d.avgLatencyMs || 0) + ' ms';
     $('cBad').textContent = (c.blocked || 0) + ' / ' + (c.refusal || 0);
     $('cSup').textContent = String(c.shieldSuppressed || 0);
@@ -110,6 +127,14 @@ async function refresh() {
   }
 }
 $('resetBtn').onclick = async () => { try { await fetch(RESET, { method: 'POST' }); refresh(); } catch {} };
+for (const btn of document.querySelectorAll('.modeBtn')) {
+  btn.onclick = async () => {
+    try {
+      await fetch(MODE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: btn.dataset.mode }) });
+      refresh();
+    } catch {}
+  };
+}
 refresh();
 setInterval(refresh, 2000);
 </script>
@@ -119,12 +144,12 @@ setInterval(refresh, 2000);
 
 /**
  * Khởi tạo máy chủ HUD độc lập lắng nghe trên `127.0.0.1:<hudPort>`,
- * chuyển tiếp các yêu cầu `/api/stats` và `/api/shield/reset` sang proxy divert cục bộ.
+ * chuyển tiếp các yêu cầu `/api/stats`, `/api/shield/reset` và `/api/shield/mode` sang proxy divert cục bộ.
  * @param {{ divertPort?: number }} [opts]
  */
 export function createHudServer({ divertPort = 50100 } = {}) {
   const base = `http://127.0.0.1:${Number(divertPort) || 50100}`
-  const html = renderHudHtml({ statsUrl: '/api/stats', resetUrl: '/api/shield/reset' })
+  const html = renderHudHtml({ statsUrl: '/api/stats', resetUrl: '/api/shield/reset', modeUrl: '/api/shield/mode' })
   const server = createServer(async (req, res) => {
     try {
       const url = (req.url || '/').split('?')[0]
@@ -140,6 +165,19 @@ export function createHudServer({ divertPort = 50100 } = {}) {
       }
       if (url === '/api/shield/reset' && req.method === 'POST') {
         const up = await fetch(`${base}/__agarmor_shield_reset`, { method: 'POST', signal: AbortSignal.timeout(3000) })
+        const body = await up.text()
+        res.writeHead(up.status, { 'content-type': 'application/json; charset=utf-8' })
+        return res.end(body)
+      }
+      if (url === '/api/shield/mode' && req.method === 'POST') {
+        const chunks = []
+        for await (const c of req) chunks.push(c)
+        const up = await fetch(`${base}/__agarmor_shield_mode`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: Buffer.concat(chunks),
+          signal: AbortSignal.timeout(3000),
+        })
         const body = await up.text()
         res.writeHead(up.status, { 'content-type': 'application/json; charset=utf-8' })
         return res.end(body)

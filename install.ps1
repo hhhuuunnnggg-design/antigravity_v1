@@ -1,4 +1,4 @@
-# Vô Hạn Thế Hệ N - Antigravity · Cài đặt
+﻿# Vô Hạn Thế Hệ N - Antigravity · Cài đặt
 
 # Tuyệt đối không đặt là Stop: trên Windows PowerShell, chỉ cần node ghi một dòng WARN ra stderr
 # (ví dụ "cần khởi động lại để có hiệu lực") là sẽ kích hoạt NativeCommandError làm dừng script và cửa sổ tắt ngang!
