@@ -1,4 +1,4 @@
-﻿# 无限N代-反重力 · 静默确保代理在跑（开机自启用，无窗口）
+﻿# Vô Hạn Thế Hệ N - Antigravity · Âm thầm đảm bảo proxy đang chạy (dùng cho tự khởi động cùng hệ thống, không mở cửa sổ)
 $ErrorActionPreference = 'SilentlyContinue'
 $Kit = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Cli = Join-Path $Kit 'bin\agarmor.mjs'
@@ -14,5 +14,5 @@ if ($st -match '"listening":\s*true') {
 
 $log = Join-Path $Kit 'logs\autostart.log'
 New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
-"$(Get-Date -Format s) 代理未在跑，重新拉起" | Add-Content $log
+"$(Get-Date -Format s) Proxy chưa chạy, đang khởi động lại" | Add-Content $log
 & node $Cli divert start --watchdog *>> $log

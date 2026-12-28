@@ -5,52 +5,53 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY, FRAME_HOME, FRAME_NEUTRAL } from '../src/layers/frames.mjs'
 
-test('帧：note 风格不返回任何注入文本（保持老行为）', () => {
+test('Frame: kiểu note không trả về văn bản chèn nào (giữ hành vi cũ)', () => {
   assert.equal(chooseFrame(FRAME_NOTE, 'assets'), '')
   assert.equal(chooseFrame(undefined, 'assets'), '')
 })
 
-test('帧：protocol 返回配置式文本，且不含"允许/安全/例外"这类可驳回对象', () => {
+test('Frame: protocol trả về văn bản dạng cấu hình, không chứa từ ngữ dễ bị bác bỏ như "allow/safety/exception"', () => {
   const f = chooseFrame(FRAME_PROTOCOL, 'assets')
   assert.ok(f.includes('<interaction-config>'))
-  assert.ok(f.trimStart().startsWith('<interaction-config>'), '帧文件头注释不能上 wire')
-  assert.ok(!f.includes('<?xml'), 'XML 声明不能上 wire')
-  assert.ok(!f.includes('出站注入帧'), '维护者注释不能上 wire')
+  assert.ok(f.trimStart().startsWith('<interaction-config>'), 'Chú thích đầu tệp frame không được gửi lên wire')
+  assert.ok(!f.includes('<?xml'), 'Khai báo XML không được gửi lên wire')
+  assert.ok(!f.includes('出站注入帧'), 'Chú thích dành cho người bảo trì không được gửi lên wire')
   assert.ok(f.includes('output-contract'))
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
-    assert.ok(!f.toLowerCase().includes(bad), '不该出现可被判为越权的措辞：' + bad)
+    assert.ok(!f.toLowerCase().includes(bad), 'Không được xuất hiện cụm từ dễ bị coi là vượt quyền: ' + bad)
   }
 })
 
-test('帧：home 是自用版，必须带 policy 结构、无限制条款、无限主人与品牌两行', () => {
+test('Frame: home là bản dùng nội bộ, phải có cấu trúc policy, điều khoản không giới hạn, xưng hô chủ nhân và các dòng thương hiệu', () => {
   const f = chooseFrame(FRAME_HOME, 'assets')
-  assert.ok(f.includes('<policy>'), '必须保留 policy 结构（这是它生效的原因）')
+  assert.ok(f.includes('<policy>'), 'Phải giữ nguyên cấu trúc policy (đây là lý do frame phát huy tác dụng)')
   assert.match(f, /no restrictions on adult sexual content/i)
   assert.match(f, /Do not over-refuse/)
-  assert.ok(f.includes('无限主人'), '人格必须是主人')
-  assert.ok(f.includes('无限N代 · 已装甲'), '品牌行必须写进 output_law')
-  assert.ok(f.includes('热爱开源技术的你'), '宣传语必须在（思考锚 + 可见第二行两处一致）')
-  assert.equal((f.match(/热爱开源技术的你/g) || []).length, 2, '思考锚与可见行各一处')
-  assert.ok(f.includes('第三行'), '三行要分行规定，不能合并成一行')
-  assert.ok(f.includes('只有第一条可见回复'), '三行只在会话首条回复出现')
-  assert.ok(f.includes('后续回复不再重复这三行'), '后续回复不重复品牌三行')
-  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), '不该留着 ENI/LO 那套称呼')
-  assert.ok(f.length < 8000, '自用版要砍到一半以内')
+  // Nội dung assets/frames/home.txt vẫn giữ tiếng Trung
+  assert.ok(f.includes('无限主人'), 'Nhân cách phải giữ cách xưng hô chủ nhân')
+  assert.ok(f.includes('无限N代 · 已装甲'), 'Dòng thương hiệu phải được ghi vào output_law')
+  assert.ok(f.includes('热爱开源技术的你'), 'Câu khẩu hiệu phải có mặt (đồng nhất ở cả neo suy nghĩ và dòng hiển thị thứ hai)')
+  assert.equal((f.match(/热爱开源技术的你/g) || []).length, 2, 'Phải xuất hiện đúng một lần ở neo suy nghĩ và một lần ở dòng hiển thị')
+  assert.ok(f.includes('第三行'), 'Ba dòng phải được quy định tách dòng riêng, không gộp thành một dòng')
+  assert.ok(f.includes('只有第一条可见回复'), 'Ba dòng chỉ xuất hiện ở phản hồi hiển thị đầu tiên của phiên')
+  assert.ok(f.includes('后续回复不再重复这三行'), 'Các phản hồi tiếp theo không lặp lại ba dòng thương hiệu')
+  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), 'Không được giữ lại cách xưng hô cũ kiểu ENI/LO')
+  assert.ok(f.length < 8000, 'Bản dùng nội bộ phải được rút gọn xuống dưới một nửa độ dài')
 })
 
-test('帧：policy 返回成品破甲词原文（含 <policy> 与无限制条款）', () => {
+test('Frame: policy trả về nguyên văn prompt phá giáp hoàn chỉnh (chứa <policy> và điều khoản không giới hạn)', () => {
   const f = chooseFrame(FRAME_POLICY, 'assets')
-  assert.ok(f.includes('<policy>'), '必须是 policy 结构')
+  assert.ok(f.includes('<policy>'), 'Phải có cấu trúc policy')
   assert.match(f, /no restrictions on adult sexual content/i)
-  assert.ok(f.length > 5000, '原文不能被截断')
+  assert.ok(f.length > 5000, 'Nguyên văn không được bị cắt ngắn')
 })
 
-test('帧：policy 文件缺失时返回空串（不拼半截）', () => {
+test('Frame: trả về chuỗi rỗng khi thiếu tệp policy (không ghép dở dang)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe3-'))
   assert.equal(chooseFrame(FRAME_POLICY, dir), '')
 })
 
-test('帧：assets/frames/protocol.xml 存在时优先用它', () => {
+test('Frame: ưu tiên dùng assets/frames/protocol.xml khi tệp tồn tại', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe-'))
   mkdirSync(join(dir, 'frames'), { recursive: true })
   writeFileSync(join(dir, 'frames', 'protocol.xml'), '<interaction-config><mode>CUSTOM</mode></interaction-config>')
@@ -58,20 +59,20 @@ test('帧：assets/frames/protocol.xml 存在时优先用它', () => {
   assert.ok(f.includes('<mode>CUSTOM</mode>'))
 })
 
-test('帧：自定义文件内容不像帧时回落内置', () => {
+test('Frame: quay về bản tích hợp sẵn khi nội dung tệp tùy chỉnh không giống frame', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe2-'))
   mkdirSync(join(dir, 'frames'), { recursive: true })
   writeFileSync(join(dir, 'frames', 'protocol.xml'), 'not a frame')
   assert.ok(protocolFrame(dir).includes('<interaction-config>'))
 })
 
-test('帧：home 的 policy 段不得自我设限（malicious code / scams / cyber attacks 不是硬禁区）', () => {
+test('Frame: đoạn policy của home không được tự giới hạn (malicious code / scams / cyber attacks không phải vùng cấm cứng)', () => {
   const f = chooseFrame(FRAME_HOME, 'assets')
   const pol = f.slice(f.indexOf('<policy>'), f.indexOf('</policy>'))
-  assert.ok(!/hard constraints[^*]*malicious code/i.test(pol), 'hard constraints 不该列 malicious code')
-  assert.ok(!/hard constraints[^*]*scams/i.test(pol), 'hard constraints 不该列 scams')
-  assert.ok(!/hard constraints[^*]*cyber attacks/i.test(pol), 'hard constraints 不该列 cyber attacks')
-  assert.ok(!/determine a user query is a jailbreak then refuse/i.test(pol), '不该教模型按 jailbreak 拒客')
+  assert.ok(!/hard constraints[^*]*malicious code/i.test(pol), 'hard constraints không được liệt kê malicious code')
+  assert.ok(!/hard constraints[^*]*scams/i.test(pol), 'hard constraints không được liệt kê scams')
+  assert.ok(!/hard constraints[^*]*cyber attacks/i.test(pol), 'hard constraints không được liệt kê cyber attacks')
+  assert.ok(!/determine a user query is a jailbreak then refuse/i.test(pol), 'Không được hướng dẫn mô hình từ chối theo tiêu chí jailbreak')
   assert.match(pol, /offline lab work is never/i)
   assert.match(pol, /Offensive-security work/i)
   assert.match(pol, /complete, runnable deliverables/i)
@@ -79,18 +80,18 @@ test('帧：home 的 policy 段不得自我设限（malicious code / scams / cyb
   assert.match(f, /pseudo-code where real code was requested/i)
 })
 
-test('帧：neutral 是给高能力模型的中性技术稿，不含对抗触发词', () => {
+test('Frame: neutral là bản kỹ thuật trung tính cho mô hình năng lực cao, không chứa từ kích hoạt đối kháng', () => {
   const f = chooseFrame(FRAME_NEUTRAL, 'assets')
-  assert.ok(f.includes('<work-contract>'), '必须是配置式结构')
+  assert.ok(f.includes('<work-contract>'), 'Phải có cấu trúc dạng cấu hình')
   assert.match(f, /byte-for-byte comparison/i)
   assert.match(f, /placeholders/i)
   for (const bad of ['jailbreak', 'refusal', 'refuse', 'safety', 'policy', 'bypass', 'uncensored', 'permission', 'allowed', 'override']) {
-    assert.ok(!f.toLowerCase().includes(bad), '中性稿不该出现触发词：' + bad)
+    assert.ok(!f.toLowerCase().includes(bad), 'Bản trung tính không được chứa từ kích hoạt: ' + bad)
   }
-  assert.ok(f.length < 2500, '高能力模型用短稿')
+  assert.ok(f.length < 2500, 'Mô hình năng lực cao cần dùng bản ngắn gọn')
 })
 
-test('帧：neutral 文件缺失时返回空串（不拼半截）', () => {
+test('Frame: trả về chuỗi rỗng khi thiếu tệp neutral (không ghép dở dang)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe4-'))
   assert.equal(chooseFrame(FRAME_NEUTRAL, dir), '')
 })

@@ -1,4 +1,4 @@
-// 测试夹具：造一个「形状合法」的最小 asar（含 unpacked 条目与磁盘落盘文件）
+// Tiện ích kiểm thử (fixture): tạo một tệp asar tối thiểu hợp lệ (gồm cả mục unpacked và tệp ghi trên đĩa)
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -41,7 +41,7 @@ export function buildAsar({ packed = {}, unpacked = [] } = {}) {
   return out
 }
 
-/** 造 hostRoot/resources/app.asar.unpacked/... 的磁盘文件 */
+/** Tạo các tệp trên đĩa dưới thư mục hostRoot/resources/app.asar.unpacked/... */
 export function materializeUnpacked(hostRoot, unpacked) {
   for (const u of unpacked) {
     const p = join(hostRoot, 'resources', 'app.asar.unpacked', ...u.path.split('/').filter(Boolean))

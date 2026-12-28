@@ -1,4 +1,4 @@
-// v3.1.1 补丁的回归锁：原件库跨目录可找回（换 kit 目录卸载也能还原）
+// Khóa hồi quy bản vá v3.1.1: kho bản gốc có thể tìm lại xuyên thư mục (đổi thư mục kit khi gỡ cài đặt vẫn khôi phục được)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { saveOriginal, originalKeyFor, getOriginal, listOriginals, globalBackupDir, restoreOriginal } from '../src/state/backups.mjs'
 
-// 用隔离目录，避免测试把垃圾原件写进真实的全局库（%LOCALAPPDATA%\\agarmor\\host-backups）
+// Dùng thư mục cô lập để tránh kiểm thử ghi bản gốc rác vào kho toàn cục thật (%LOCALAPPDATA%\\agarmor\\host-backups)
 const TEST_STORE = mkdtempSync(join(tmpdir(), 'agarmor-store-'))
 process.env.AGARMOR_BACKUP_DIR = TEST_STORE
 
@@ -17,38 +17,38 @@ const mkCfg = () => {
   return { root, backupDir }
 }
 
-test('原件库：默认指向用户级目录（测试里被 AGARMOR_BACKUP_DIR 隔离）', () => {
-  // 测试进程已被隔离到临时目录，这里验证的是"被覆盖生效"这一层契约
-  assert.ok(process.env.AGARMOR_BACKUP_DIR, '测试应设置 AGARMOR_BACKUP_DIR 做隔离')
+test('kho bản gốc: mặc định trỏ tới thư mục cấp người dùng (trong kiểm thử được cô lập bởi AGARMOR_BACKUP_DIR)', () => {
+  // Tiến trình kiểm thử đã được cô lập sang thư mục tạm, ở đây xác minh hợp đồng "ghi đè có hiệu lực"
+  assert.ok(process.env.AGARMOR_BACKUP_DIR, 'kiểm thử phải thiết lập AGARMOR_BACKUP_DIR để cô lập')
   assert.equal(globalBackupDir(), process.env.AGARMOR_BACKUP_DIR)
 })
 
-test('原件库：A 目录存的原件，B 目录（另一个 cfg）也能找到并还原', () => {
+test('kho bản gốc: bản gốc lưu từ thư mục A vẫn có thể được thư mục B (cfg khác) tìm thấy và khôi phục', () => {
   const cfgA = mkCfg()
   const cfgB = mkCfg()
-  // 真实场景：exe 路径是同一个（Program Files 下），只有 kit / state 目录不同
+  // Kịch bản thực tế: đường dẫn exe giống nhau (trong Program Files), chỉ khác thư mục kit / state
   const hostDir = mkdtempSync(join(tmpdir(), 'agarmor-host-'))
   const exe = join(hostDir, 'language_server.exe')
   const orig = Buffer.from('ORIGINAL-BINARY-CONTENT-' + Date.now())
   writeFileSync(exe, orig)
 
-  // A 目录安装时存下原件
+  // Thư mục A lưu bản gốc khi cài đặt
   saveOriginal(cfgA, exe, orig, { why: 'test' })
 
-  // B 目录（全新 kit）应当能凭同一路径找回原件
+  // Thư mục B (kit hoàn toàn mới) phải tìm lại được bản gốc theo cùng đường dẫn
   const key = originalKeyFor(cfgB, exe)
-  assert.ok(key, 'B 目录应当能看到 A 目录存的原件（按 file 路径匹配）')
+  assert.ok(key, 'thư mục B phải thấy được bản gốc do thư mục A lưu (khớp theo đường dẫn tệp)')
   const got = getOriginal(cfgB, key)
   assert.equal(got.buf.toString(), orig.toString())
 
-  // 模拟 B 目录卸载：把已装甲的 exe 还原回原件
+  // Mô phỏng gỡ cài đặt từ thư mục B: khôi phục exe đã bọc giáp về bản gốc
   writeFileSync(exe, 'ARMORED-CONTENT')
   const r = restoreOriginal(cfgB, exe)
-  assert.ok(r, 'B 目录应当能执行还原')
-  assert.equal(readFileSync(exe).toString(), orig.toString(), 'exe 应当已回原件')
+  assert.ok(r, 'thư mục B phải thực hiện khôi phục được')
+  assert.equal(readFileSync(exe).toString(), orig.toString(), 'tệp exe phải đã trở về bản gốc')
 })
 
-test('原件库：listOriginals 跨库去重，不重复计数', () => {
+test('kho bản gốc: listOriginals khử trùng lặp xuyên kho, không đếm trùng', () => {
   const cfg = mkCfg()
   const f = join(cfg.root, 'x.exe')
   const buf = Buffer.from('DEDUPE-' + Date.now())
@@ -56,6 +56,6 @@ test('原件库：listOriginals 跨库去重，不重复计数', () => {
   saveOriginal(cfg, f, buf)
   const list = listOriginals(cfg)
   const keys = list.map((m) => m.key)
-  assert.equal(new Set(keys).size, keys.length, '不应有重复 key')
+  assert.equal(new Set(keys).size, keys.length, 'không được có key trùng lặp')
   assert.ok(keys.length >= 1)
 })

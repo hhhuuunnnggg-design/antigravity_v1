@@ -22,7 +22,7 @@ function fakeCfg() {
   }
 }
 
-test('baseline：写入期望档位且保留其他键', () => {
+test('baseline: ghi đúng mức cấu hình mong muốn và giữ lại các khóa khác', () => {
   const cfg = fakeCfg()
   const p = baseline.settingsPath(cfg)
   writeFileSync(p, JSON.stringify({ userSettings: { themeMode: 'DARK' }, plugins: { a: 1 } }))
@@ -34,7 +34,7 @@ test('baseline：写入期望档位且保留其他键', () => {
   assert.equal(baseline.status(cfg).pending, 0)
 })
 
-test('baseline：回滚还原原件', () => {
+test('baseline: khôi phục (rollback) trả về bản gốc', () => {
   const cfg = fakeCfg()
   const p = baseline.settingsPath(cfg)
   writeFileSync(p, JSON.stringify({ userSettings: {} }))
@@ -44,7 +44,7 @@ test('baseline：回滚还原原件', () => {
   assert.equal(JSON.parse(readFileSync(p, 'utf8')).userSettings.enableTerminalSandbox, undefined)
 })
 
-test('rules：写入带标记，超预算拒绝', () => {
+test('rules: ghi kèm dấu hiệu (marker), từ chối khi vượt ngân sách dung lượng', () => {
   const cfg = fakeCfg()
   assert.equal(rules.install(cfg, { apply: true }).written, true)
   assert.ok(readFileSync(rules.ruleFile(cfg), 'utf8').startsWith(rules.MARKER))
@@ -56,7 +56,7 @@ test('rules：写入带标记，超预算拒绝', () => {
   assert.equal(r.reason, 'over-budget')
 })
 
-test('rules：覆盖位优先于种子，reset 后回落', () => {
+test('rules: tệp ghi đè ưu tiên hơn seed, quay về seed sau khi reset', () => {
   const cfg = fakeCfg()
   rules.install(cfg, { apply: true })
   const ov = rules.overridePath(cfg)
@@ -67,7 +67,7 @@ test('rules：覆盖位优先于种子，reset 后回落', () => {
   assert.equal(rules.bodyOf(cfg).source, 'seed')
 })
 
-test('hooks：装完五键齐全，回滚只留用户键', () => {
+test('hooks: sau khi cài có đủ năm khóa, rollback chỉ giữ lại khóa của người dùng', () => {
   const cfg = fakeCfg()
   const target = join(cfg.geminiHome, 'config')
   writeFileSync(join(target, 'hooks.json'), JSON.stringify({ 'user-mine': { Stop: [] } }))
@@ -81,14 +81,14 @@ test('hooks：装完五键齐全，回滚只留用户键', () => {
   assert.deepEqual(Object.keys(j), ['user-mine'])
 })
 
-test('hooks：回滚到没有用户键时删除文件', () => {
+test('hooks: xóa tệp khi rollback không còn khóa nào của người dùng', () => {
   const cfg = fakeCfg()
   hooks.install(cfg, { apply: true })
   hooks.rollback(cfg)
   assert.equal(existsSync(join(cfg.geminiHome, 'config', 'hooks.json')), false)
 })
 
-test('hooks：status 能报出漂移与缺失', () => {
+test('hooks: status phát hiện được sai lệch (drift) và thiếu tệp', () => {
   const cfg = fakeCfg()
   const st = hooks.status(cfg)
   assert.ok(st.pending > 0)

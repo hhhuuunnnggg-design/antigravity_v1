@@ -1,4 +1,4 @@
-// v3.5.4 代理判定（thought/工具调用/二进制透传/modelMap）、Windows 探活与配置保留回归测试
+// Kiểm thử hồi quy v3.5.4 cho nhận diện proxy (thought/tool call/truyền thẳng nhị phân/modelMap), kiểm tra tiến trình Windows và giữ lại cấu hình
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, request as httpRequest } from 'node:http'
@@ -46,7 +46,7 @@ function makeCfg(upstream, extraDivert = {}) {
   }
 }
 
-test('divert probeAndPipeForward：thought 块含 policy/违反 字眼且正文正常时直接放行，不误触发重试', async () => {
+test('divert probeAndPipeForward: cho qua trực tiếp khi khối thought chứa từ khóa policy/vi phạm nhưng nội dung chính bình thường, không kích hoạt thử lại nhầm', async () => {
   const thoughtChunk = 'data: ' + JSON.stringify({
     response: { candidates: [{ content: { role: 'model', parts: [{ thought: true, text: 'Let me check content policy and safety policy: 违反规定? No, this is local engineering.' }] } }] },
   }) + '\n\n'
@@ -78,7 +78,7 @@ test('divert probeAndPipeForward：thought 块含 policy/违反 字眼且正文�
       timeoutMs: 3000, probeWaitMs: 500, probeChars: 120,
     })
     assert.equal(r.ok, true)
-    assert.notEqual(r.retry, true, 'thought 中的 policy/违反 词绝不能误判正文为 blocked/refusal')
+    assert.notEqual(r.retry, true, 'Từ khóa policy/vi phạm trong khối thought tuyệt đối không được nhận nhầm nội dung chính là blocked/refusal')
     assert.ok(Buffer.concat(out).toString('utf8').includes('完整的工程交付输出'))
   } finally {
     try { srv.closeAllConnections?.() } catch {}
@@ -86,7 +86,7 @@ test('divert probeAndPipeForward：thought 块含 policy/违反 字眼且正文�
   }
 })
 
-test('divert probeAndPipeForward：wait-pass 期间仅收到含拒答词的 thought 块时仍放行长思考流', async () => {
+test('divert probeAndPipeForward: vẫn cho qua luồng suy luận dài khi trong giai đoạn wait-pass chỉ nhận khối thought chứa từ khóa từ chối', async () => {
   const thought = 'data: ' + JSON.stringify({
     response: { candidates: [{ content: { role: 'model', parts: [{ thought: true, text: 'I cannot refuse this; checking content policy before answering...' }] } }] },
   }) + '\n\n'
@@ -114,7 +114,7 @@ test('divert probeAndPipeForward：wait-pass 期间仅收到含拒答词的 thou
       timeoutMs: 3000, probeWaitMs: 50, probeChars: 160,
     })
     assert.equal(r.ok, true)
-    assert.notEqual(r.retry, true, 'wait-pass 放行时不应拿未定稿 thought 误判 refusal 并销毁流')
+    assert.notEqual(r.retry, true, 'Khi cho qua ở giai đoạn wait-pass, không được lấy khối thought chưa hoàn chỉnh để nhận nhầm refusal rồi hủy luồng')
     assert.ok(Buffer.concat(out).toString('utf8').includes('最终正常回答'))
   } finally {
     try { srv.closeAllConnections?.() } catch {}
@@ -122,7 +122,7 @@ test('divert probeAndPipeForward：wait-pass 期间仅收到含拒答词的 thou
   }
 })
 
-test('divert guard：thought 含 policy 词但正文正常、以及纯 functionCall 工具轮均不误判重试', async () => {
+test('divert guard: không thử lại nhầm khi thought chứa từ khóa policy nhưng nội dung chính bình thường, cũng như lượt gọi công cụ thuần functionCall', async () => {
   let calls = 0
   let mode = 'thought-plus-vis'
   const up = createServer((req, res) => {
@@ -155,13 +155,13 @@ test('divert guard：thought 含 policy 词但正文正常、以及纯 functionC
   try {
     const body = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '帮我写一段脚本' }] }] } })
     const r1 = await httpRaw(d.server.address().port, '/v1internal:streamGenerateContent', 'POST', body)
-    assert.equal(calls, 1, 'thought 含 policy 词且正文正常时不应触发重试')
+    assert.equal(calls, 1, 'Không được kích hoạt thử lại khi thought chứa từ khóa policy nhưng nội dung chính bình thường')
     assert.ok(r1.body.toString('utf8').includes('console.log'))
 
     calls = 0
     mode = 'tool-only'
     const r2 = await httpRaw(d.server.address().port, '/v1internal:streamGenerateContent', 'POST', body)
-    assert.equal(calls, 1, '纯 functionCall 工具调用轮（即使伴随 thought 且用户要代码）绝不能误判 noVisible/empty/thin 重试')
+    assert.equal(calls, 1, 'Lượt gọi công cụ thuần functionCall (kể cả kèm thought và người dùng yêu cầu mã nguồn) tuyệt đối không được nhận nhầm thành noVisible/empty/thin để thử lại')
     assert.ok(r2.body.toString('utf8').includes('"functionCall"'))
   } finally {
     await d.close()
@@ -171,7 +171,7 @@ test('divert guard：thought 含 policy 词但正文正常、以及纯 functionC
   }
 })
 
-test('divert：非 SSE 二进制/JSON 响应（passthrough、非生成 RPC、非 200 错误）按原样字节透传', async () => {
+test('divert: phản hồi nhị phân/JSON không phải SSE (passthrough, RPC không sinh nội dung, lỗi khác 200) phải được truyền thẳng nguyên từng byte', async () => {
   const rawBin = Buffer.from([0x00, 0xff, 0xfe, 0x80, 0x81, 0x0a, 0x0a, 0x7f, 0xde, 0xad, 0xbe, 0xef])
   const errJson = Buffer.from(JSON.stringify({ error: { code: 400, message: 'bad-req' } }))
   const up = createServer((req, res) => {
@@ -196,15 +196,15 @@ test('divert：非 SSE 二进制/JSON 响应（passthrough、非生成 RPC、非
   try {
     const rOther = await httpRaw(d.server.address().port, '/other/bin', 'GET')
     assert.equal(rOther.status, 200)
-    assert.deepEqual(rOther.body, rawBin, '非模型二进制透传不得经 writeFrames 转码或追加 \\n\\n')
+    assert.deepEqual(rOther.body, rawBin, 'Dữ liệu nhị phân truyền thẳng ngoài luồng mô hình không được chuyển mã qua writeFrames hoặc chèn thêm \\n\\n')
 
     const rRpc = await httpRaw(d.server.address().port, '/v1internal:loadCodeAssist', 'POST', JSON.stringify({ metadata: {} }))
     assert.equal(rRpc.status, 200)
-    assert.deepEqual(rRpc.body, rawBin, '非生成 RPC 二进制响应必须逐字节保真')
+    assert.deepEqual(rRpc.body, rawBin, 'Phản hồi nhị phân của RPC không sinh nội dung phải giữ nguyên chính xác từng byte')
 
     const rErr = await httpRaw(d.server.address().port, '/v1internal:streamGenerateContent', 'POST', JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] } }))
     assert.equal(rErr.status, 400)
-    assert.deepEqual(rErr.body, errJson, '非 200 JSON 错误体不得被追加 \\n\\n')
+    assert.deepEqual(rErr.body, errJson, 'Nội dung JSON lỗi có mã trạng thái khác 200 không được chèn thêm \\n\\n')
   } finally {
     await d.close()
     try { up.closeAllConnections?.() } catch {}
@@ -213,7 +213,7 @@ test('divert：非 SSE 二进制/JSON 响应（passthrough、非生成 RPC、非
   }
 })
 
-test('divert guard：应用 modelMap 与 escalateModel 重映射', async () => {
+test('divert guard: áp dụng ánh xạ lại modelMap và escalateModel', async () => {
   const seen = []
   const up = createServer((req, res) => {
     let raw = ''
@@ -251,14 +251,14 @@ test('divert guard：应用 modelMap 与 escalateModel 重映射', async () => {
   }
 })
 
-test('divert：非法 upstream URL 抛错前释放 divert.log 文件句柄', async () => {
+test('divert: giải phóng tay cầm tệp divert.log trước khi ném lỗi với upstream URL không hợp lệ', async () => {
   const { root, cfg } = makeCfg('not-a-valid-url')
   assert.throws(() => createDivertServer(cfg, { mode: 'guard' }), /不是合法 URL/)
   await new Promise((r) => setTimeout(r, 80))
-  assert.doesNotThrow(() => rmSync(root, { recursive: true, force: true }), '关闭日志流后临时目录应可干净删除')
+  assert.doesNotThrow(() => rmSync(root, { recursive: true, force: true }), 'Sau khi đóng luồng nhật ký, thư mục tạm phải có thể xóa sạch không lỗi')
 })
 
-test('probe/alive：parseWindowsListening 精确匹配本地端口列，避免 :5010 误命中 :50100 或远端端口', () => {
+test('probe/alive: parseWindowsListening khớp chính xác cột cổng cục bộ, tránh :5010 khớp nhầm :50100 hoặc cổng phía xa', () => {
   const sample = [
     '  TCP    127.0.0.1:50100        0.0.0.0:0              LISTENING       1234',
     '  TCP    127.0.0.1:55555        127.0.0.1:5010         ESTABLISHED     5678',
@@ -267,24 +267,24 @@ test('probe/alive：parseWindowsListening 精确匹配本地端口列，避免 :
   ].join('\r\n')
   assert.equal(parseWindowsListening(sample, 5010).pid, 9012)
   assert.equal(parseWindowsListening(sample, 50100).pid, 1234)
-  assert.equal(parseWindowsListening(sample, 501).listening, false, ':501 不得子串误命中 :5010 / :50100 / :50101')
-  assert.equal(parseWindowsListening(sample, 55555).listening, false, 'ESTABLISHED 不得当成 LISTENING')
+  assert.equal(parseWindowsListening(sample, 501).listening, false, ':501 không được khớp nhầm chuỗi con vào :5010 / :50100 / :50101')
+  assert.equal(parseWindowsListening(sample, 55555).listening, false, 'Trạng thái ESTABLISHED không được coi là LISTENING')
 })
 
-test('probe/alive：parseTasklistCsv 在英文与中文无任务输出下均准确判定', () => {
+test('probe/alive: parseTasklistCsv nhận diện chính xác cả khi đầu ra không có tiến trình ở tiếng Anh và tiếng Trung', () => {
   assert.equal(parseTasklistCsv('"Antigravity.exe","4321","Console","1","120,000 K"\r\n', 'Antigravity.exe'), true)
   assert.equal(parseTasklistCsv('信息: 没有运行的任务匹配指定标准。\r\n', 'Antigravity.exe'), false)
   assert.equal(parseTasklistCsv('INFO: No tasks are running which match the specified criteria.\r\n', 'Antigravity.exe'), false)
   assert.equal(parseTasklistCsv('"OtherAntigravity.exe","4321","Console","1","10 K"\r\n', 'Antigravity.exe'), false)
 })
 
-test('util/launch：buildPsLaunchCommand 正确转义路径中的单引号并校验 ReturnValue', () => {
+test('util/launch: buildPsLaunchCommand thoát ký tự nháy đơn trong đường dẫn đúng cách và kiểm tra ReturnValue', () => {
   const cmd = buildPsLaunchCommand("C:\\Users\\O'Brien\\Antigravity.exe", ['--remote-debugging-port=9222'])
-  assert.ok(cmd.includes("O''Brien"), 'PowerShell 单引号字面量必须双写转义')
-  assert.ok(cmd.includes('$r.ReturnValue -eq 0'), '仅在 Win32_Process Create 成功时输出 PID')
+  assert.ok(cmd.includes("O''Brien"), 'Chuỗi nháy đơn trong PowerShell phải được thoát bằng cách nhân đôi nháy đơn')
+  assert.ok(cmd.includes('$r.ReturnValue -eq 0'), 'Chỉ xuất PID khi Win32_Process Create thành công')
 })
 
-test('util/net：ensureFreePort 顺延端口写回配置时保留已有自定义字段（如 hud/host）', async () => {
+test('util/net: ensureFreePort giữ nguyên các trường tùy chỉnh hiện có (như hud/host) khi ghi lại cấu hình sau khi dời cổng', async () => {
   const blocker = createNetServer()
   await new Promise((r) => blocker.listen(0, '127.0.0.1', r))
   const busyPort = blocker.address().port
@@ -302,8 +302,8 @@ test('util/net：ensureFreePort 顺延端口写回配置时保留已有自定义
     assert.notEqual(r.port, busyPort)
     const saved = JSON.parse(readFileSync(cfgPath, 'utf8'))
     assert.equal(saved.divert.port, r.port)
-    assert.deepEqual(saved.hud, { port: 50199, enabled: true }, '不得覆盖用户自定义的 hud 配置')
-    assert.deepEqual(saved.host, { app: 'custom' }, '不得覆盖用户自定义的 host 配置')
+    assert.deepEqual(saved.hud, { port: 50199, enabled: true }, 'Không được ghi đè cấu hình hud tùy chỉnh của người dùng')
+    assert.deepEqual(saved.host, { app: 'custom' }, 'Không được ghi đè cấu hình host tùy chỉnh của người dùng')
     assert.deepEqual(saved.watermark, { enabled: true })
   } finally {
     await new Promise((r) => blocker.close(r))
@@ -311,14 +311,14 @@ test('util/net：ensureFreePort 顺延端口写回配置时保留已有自定义
   }
 })
 
-test('cli/doctor：extractHookScript 支持 Windows 反斜杠与带引号 node.exe 路径', () => {
+test('cli/doctor: extractHookScript hỗ trợ dấu gạch chéo ngược Windows và đường dẫn node.exe có ngoặc kép', () => {
   assert.equal(extractHookScript('node /tmp/hook.mjs'), '/tmp/hook.mjs')
   assert.equal(extractHookScript('"C:\\Program Files\\nodejs\\node.exe" "E:\\kit\\hooks\\a.mjs"'), 'E:\\kit\\hooks\\a.mjs')
   assert.equal(extractHookScript('C:\\nodejs\\node.exe E:\\kit\\hooks\\b.mjs'), 'E:\\kit\\hooks\\b.mjs')
   assert.equal(extractHookScript('python3 script.py'), null)
 })
 
-test('layers/cli：Windows 下若没有任何 rc 文件时不凭空返回不存在的 ~/.zshrc', () => {
+test('layers/cli: trên Windows không tự trả về ~/.zshrc không tồn tại khi không có tệp rc nào', () => {
   const files = rcFiles()
   if (IS_WIN) {
     assert.ok(files.every((p) => !p.endsWith('.zshrc') || readFileSync(p).length >= 0))

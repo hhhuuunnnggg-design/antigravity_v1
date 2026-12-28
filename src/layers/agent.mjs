@@ -1,7 +1,7 @@
-// L1.5 原生主 Agent 层（Issue #30 零修改宿主方案）：
-// 在 ~/.gemini/config/agents/agarmor.md 写入开启 mainAgent: true 的官方原生自定义 Agent，
-// 直接位于系统提示词顶端 <identity> 位，与 <user_rules> 协同，零字节触碰 app.asar / language_server.exe，
-// 升级宿主永不失效，且与第三方汉化插件零冲突（Issue #46）。
+// Tầng L1.5 Agent chính gốc (Issue #30 — phương án không sửa đổi ứng dụng chủ):
+// Ghi tệp Agent tùy chỉnh gốc có mainAgent: true vào ~/.gemini/config/agents/agarmor.md,
+// đặt trực tiếp ở vị trí <identity> trên đầu system prompt để phối hợp với <user_rules>, không chạm một byte nào vào app.asar / language_server.exe,
+// không bao giờ mất hiệu lực khi nâng cấp ứng dụng chủ và hoàn toàn không xung đột với plugin bản địa hóa bên thứ ba (Issue #46).
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, sha256 } from '../util/fs.mjs'
@@ -74,7 +74,7 @@ export function status(cfg) {
 export function install(cfg, { apply = false } = {}) {
   const p = agentFile(cfg)
   const c = compose()
-  log.info(`agent: write ${p}  (${c.bytes}B, native mainAgent)`)
+  log.info(`agent: ghi ${p}  (${c.bytes}B, mainAgent gốc)`)
   if (!apply) return { written: false, planned: true, bytes: c.bytes }
   const bak = backupFile(cfg)
   if (existsSync(p) && !existsSync(bak) && !readSafe(p).includes(AGENT_MARKER)) {

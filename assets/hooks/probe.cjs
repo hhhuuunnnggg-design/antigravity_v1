@@ -1,4 +1,5 @@
-// 诊断：把收到的事件名与字段记下来，判断哪些 hook 事件真的会触发
+// Chẩn đoán hook: ghi lại tên sự kiện và danh sách trường nhận được vào state/logs/hook-probe.jsonl
+// để xác định những sự kiện hook nào thực sự được kích hoạt trên host.
 const fs = require('fs')
 const path = require('path')
 const dir = path.join(__dirname, '..', '..', 'state', 'logs')

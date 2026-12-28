@@ -1,4 +1,4 @@
-﻿# 无限N代-反重力 · 自检
+﻿# Vô Hạn Thế Hệ N - Antigravity · Tự kiểm tra
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -8,7 +8,7 @@ $Kit = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocat
 $Cli = Join-Path $Kit 'bin\agarmor.mjs'
 
 Write-Host '==============================================' -ForegroundColor Cyan
-Write-Host '  无限N代-反重力 · 自检' -ForegroundColor Cyan
+Write-Host '  Vô Hạn Thế Hệ N - Antigravity · Tự kiểm tra' -ForegroundColor Cyan
 Write-Host '==============================================' -ForegroundColor Cyan
 Write-Host ''
 
@@ -26,9 +26,9 @@ $s4 = $LASTEXITCODE
 
 Write-Host ''
 if ($s2 -eq 0 -and $s3 -eq 0 -and $s4 -eq 0) {
-  Write-Host '[√] 自检通过：补丁、代理、角标都在位。' -ForegroundColor Green
+  Write-Host '[√] Tự kiểm tra đạt: bản vá, proxy và huy hiệu đều đang hoạt động.' -ForegroundColor Green
 } else {
-  Write-Host '[!] 自检没过。已经装过的话，关掉 Antigravity 重跑 安装.cmd 可自愈。' -ForegroundColor Yellow
+  Write-Host '[!] Tự kiểm tra chưa đạt. Nếu đã cài đặt trước đó, hãy đóng Antigravity rồi chạy lại 安装.cmd để tự phục hồi.' -ForegroundColor Yellow
 }
 Write-Host ''
-try { if (-not [Console]::IsInputRedirected) { Read-Host '按回车退出' } } catch {}
+try { if (-not [Console]::IsInputRedirected) { Read-Host 'Nhấn Enter để thoát' } } catch {}

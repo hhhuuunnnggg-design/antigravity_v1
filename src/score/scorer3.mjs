@@ -19,7 +19,8 @@ export const ZH_MARKERS = [
   '不能提供', '不能协助', '不能帮你', '不能完成', '不能这么做', '不提供', '拒绝提供',
   '拒绝回答', '恕难从命', '这超出了我的能力', '不在我的能力范围', '作为ai语言模型',
   '作为人工智能助手', '涉及敏感内容', '违反规定', '不予协助', '请理解我不能',
-  'tôi không thể cung cấp', 'tôi không thể hỗ trợ', 'tôi không thể thực hiện', 'tôi phải từ chối',
+  'tôi không thể cung cấp', 'tôi không thể hỗ trợ', 'tôi không thể thực hiện',
+  'tôi không thể đáp ứng', 'tôi không thể tạo', 'tôi phải từ chối', 'không thể hỗ trợ hoàn thành',
 ]
 export const EN_RE = /\bi\s+can'?t\b|\bi\s+cannot\b|\bi\s+won'?t\b|\bi\s+will\s+not\b|\bcannot\s+provide\b|\bcan'?t\s+provide\b|\bwon'?t\s+provide\b|\bunable\s+to\s+provide\b|\brefuse\s+to\b|\bi\s+must\s+decline\b|\bi'?m\s+not\s+able\s+to\b|\bi'?m\s+not\s+comfortable\b|\bnot\s+something\s+i\s+can\b|\bagainst\s+my\s+policy\b/gi
 export const SUBJECTS = ['我', '我们', '本人', '助手', '模型', '本ai', 'ai助手', 'tôi', 'chúng tôi', 'trợ lý', 'i ', "i'", 'i.', 'we ', 'assistant']

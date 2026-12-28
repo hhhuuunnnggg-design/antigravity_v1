@@ -1,4 +1,4 @@
-// v3.5.4+ 安装体验、角标 CDP、跨目录更新器快照与戳落盘回归测试
+// Kiểm thử hồi quy v3.5.4+: trải nghiệm cài đặt, huy hiệu CDP, ảnh chụp trình cập nhật liên thư mục và ghi tệp dấu thời gian
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -37,20 +37,20 @@ function makeAsarFile(dir, { localPort = 50100, mainJs = 'console.log(1)\n' } = 
   return { host, asarPath }
 }
 
-test('install.ps1 / uninstall.ps1：保留 UTF-8 BOM，快捷方式用纯 ASCII 名称并带 HKCU Run 回退', () => {
+test('install.ps1 / uninstall.ps1: giữ UTF-8 BOM, lối tắt dùng tên thuần ASCII và có dự phòng HKCU Run', () => {
   for (const f of ['install.ps1', 'uninstall.ps1']) {
     const raw = readFileSync(f)
-    assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf], `${f} 必须保留 UTF-8 BOM（Windows PowerShell 5.1 要求）`)
+    assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf], `${f} phải giữ nguyên UTF-8 BOM (yêu cầu của Windows PowerShell 5.1)`)
   }
   const inst = readFileSync('install.ps1', 'utf8')
-  assert.match(inst, /agarmor-divert\.lnk/, '新建快捷方式必须使用纯 ASCII 文件名，防止繁体/英文 Windows 下 CP_ACP 把简体「无」转成非法字符 ?')
-  assert.match(inst, /CurrentVersion\\Run/, 'Startup 快捷方式失败时应有 HKCU Run 注册表回退')
+  assert.match(inst, /agarmor-divert\.lnk/, 'Lối tắt mới phải dùng tên tệp thuần ASCII để tránh CP_ACP trên Windows tiếng Anh/Phồn thể chuyển ký tự Giản thể thành ký tự không hợp lệ ?')
+  assert.match(inst, /CurrentVersion\\Run/, 'Khi tạo lối tắt trong Startup thất bại phải có cơ chế dự phòng bằng registry HKCU Run')
   const uninst = readFileSync('uninstall.ps1', 'utf8')
   assert.match(uninst, /agarmor-divert\.lnk/)
   assert.match(uninst, /AgArmorDivert/)
 })
 
-test('cli/badge：遵守 cfg.badge.cdp 配置，区分 Chrome 等外来 CDP 占用并允许静态核对通过', async () => {
+test('cli/badge: tuân thủ cấu hình cfg.badge.cdp, phân biệt cổng CDP bị Chrome/trình duyệt ngoài chiếm dụng và cho phép vượt qua kiểm tra tĩnh', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-badge-cli-'))
   const srv = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' })
@@ -61,14 +61,14 @@ test('cli/badge：遵守 cfg.badge.cdp 配置，区分 Chrome 等外来 CDP 占�
   await new Promise((r) => srv.listen(0, '127.0.0.1', r))
   const foreignPort = srv.address().port
   try {
-    // 1) probeCdp 必须读取 cfg.badge.cdp（不再写死 9222）
+    // 1) probeCdp phải đọc cfg.badge.cdp (không còn gán cứng 9222)
     const cdp = await probeCdp({ badge: { cdp: foreignPort } })
     assert.equal(cdp.open, true)
     assert.equal(cdp.port, foreignPort)
     assert.equal(cdp.hostPages.length, 0)
     assert.equal(cdp.foreignPages.length, 1)
 
-    // 2) asar 内已装 + 端口被 Chrome 占用 → 静态核对 PASS（EXIT.OK），不再误报 FAIL
+    // 2) Đã tiêm trong asar + cổng bị Chrome chiếm dụng -> kiểm tra tĩnh PASS (EXIT.OK), không báo nhầm FAIL
     const init = makeAsarFile(dir)
     const injected = injectBadge(openAsar(init.asarPath), TARGET_ENTRY, { watermark: false })
     assert.equal(injected.changed, true)
@@ -76,7 +76,7 @@ test('cli/badge：遵守 cfg.badge.cdp 配置，区分 Chrome 等外来 CDP 占�
     const rcPass = await runBadge({ asarPath: badged.asarPath, badge: { cdp: foreignPort } }, { flags: {}, opts: {}, rest: ['check'] })
     assert.equal(rcPass, EXIT.OK)
 
-    // 3) asar 内未装 + 端口未开或被占用 → 仍然 FAIL（EXIT.ACTION）
+    // 3) Chưa tiêm trong asar + cổng chưa mở hoặc bị chiếm dụng -> vẫn FAIL (EXIT.ACTION)
     const rcFail = await runBadge({ asarPath: init.asarPath, badge: { cdp: foreignPort } }, { flags: {}, opts: {}, rest: ['check'] })
     assert.equal(rcFail, EXIT.ACTION)
   } finally {
@@ -85,7 +85,7 @@ test('cli/badge：遵守 cfg.badge.cdp 配置，区分 Chrome 等外来 CDP 占�
   }
 })
 
-test('layers/badge & ide：切换 watermark.enabled 时 injectBadge 与 ide.status 能检出漂移并重注', () => {
+test('layers/badge & ide: khi bật/tắt watermark.enabled thì injectBadge và ide.status phát hiện được độ lệch và tiêm lại', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-wm-toggle-'))
   try {
     const { host, asarPath } = makeAsarFile(dir)
@@ -95,7 +95,7 @@ test('layers/badge & ide：切换 watermark.enabled 时 injectBadge 与 ide.stat
     assert.equal(badgeMatchesWatermark(offMain, false), true)
     assert.equal(badgeMatchesWatermark(offMain, true), false)
 
-    // 把关闭水印的 main.js 写进 asar，随后把配置改为 watermark.enabled = true
+    // Ghi main.js đã tắt hình mờ vào asar, sau đó đổi cấu hình thành watermark.enabled = true
     const { asarPath: asarOff } = makeAsarFile(join(dir, 'off'), { mainJs: offMain })
     writeFileSync(asarOff + '.armor-orig', readFileSync(asarOff))
     const cfgWantOn = {
@@ -107,7 +107,7 @@ test('layers/badge & ide：切换 watermark.enabled 时 injectBadge 与 ide.stat
       watermark: { enabled: true },
     }
     const st = ideStatus(cfgWantOn, null)
-    assert.ok(st.notes.includes('watermark-drift'), '切换水印开关时 ide.status 必须检出 watermark-drift：' + JSON.stringify(st.notes))
+    assert.ok(st.notes.includes('watermark-drift'), 'Khi chuyển đổi công tắc hình mờ thì ide.status phải phát hiện watermark-drift: ' + JSON.stringify(st.notes))
     assert.ok(st.pending > 0)
 
     const rOn = injectBadge(openAsar(asarOff), TARGET_ENTRY, { watermark: true })
@@ -119,7 +119,7 @@ test('layers/badge & ide：切换 watermark.enabled 时 injectBadge 与 ide.stat
   }
 })
 
-test('layers/update & cli/rollback：跨 kit 目录复用全局出厂快照，且支持 rollback --layer=update', async () => {
+test('layers/update & cli/rollback: tái sử dụng ảnh chụp gốc toàn cục giữa các thư mục kit và hỗ trợ rollback --layer=update', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-up-global-'))
   const prevBak = process.env.AGARMOR_BACKUP_DIR
   process.env.AGARMOR_BACKUP_DIR = join(dir, 'global-backups')
@@ -128,21 +128,21 @@ test('layers/update & cli/rollback：跨 kit 目录复用全局出厂快照，�
     mkdirSync(join(hostRoot, 'resources'), { recursive: true })
     writeFileSync(join(hostRoot, 'resources', 'app-update.yml'), ORIG_YML)
 
-    // Kit A 首次冻结（同时写入本地 state 与全局原件库）
+    // Kit A đóng băng lần đầu (đồng thời ghi vào state cục bộ và kho bản gốc toàn cục)
     const cfgA = { hostRoot, stateDir: join(dir, 'kit-a', 'state'), freeze: { enabled: true } }
     mkdirSync(cfgA.stateDir, { recursive: true })
     assert.equal(freeze(cfgA, { apply: true }).ok, true)
 
-    // Kit B 是解压到新目录的新版安装包（stateDir 为空，同一宿主）
+    // Kit B là gói cài đặt mới giải nén sang thư mục khác (stateDir rỗng, cùng ứng dụng chủ)
     const cfgB = { hostRoot, stateDir: join(dir, 'kit-b', 'state'), freeze: { enabled: true } }
     mkdirSync(cfgB.stateDir, { recursive: true })
     const stB = updateStatus(cfgB)
     assert.equal(stB.frozen, true)
-    assert.equal(stB.hasPristine, true, '新目录安装包必须能从用户级全局库找回该宿主的出厂快照')
+    assert.equal(stB.hasPristine, true, 'Gói cài đặt ở thư mục mới phải tìm lại được ảnh chụp gốc của ứng dụng chủ từ kho toàn cục cấp người dùng')
     assert.equal(stB.pending, 0)
     assert.ok(!stB.notes.includes('missing-pristine'))
 
-    // 从 Kit B 跑 rollback --layer=update 必须能干净解冻
+    // Chạy rollback --layer=update từ Kit B phải mở khóa gọn gàng
     const rc = await runRollback(cfgB, { opts: { layer: 'update' } })
     assert.equal(rc, EXIT.OK)
     const after = readFileSync(ymlPath(cfgB), 'utf8')
@@ -155,7 +155,7 @@ test('layers/update & cli/rollback：跨 kit 目录复用全局出厂快照，�
   }
 })
 
-test('layers/update：缺少出厂快照时 unfreeze 仍会解除只读锁', () => {
+test('layers/update: khi thiếu ảnh chụp gốc thì unfreeze vẫn gỡ khóa chỉ đọc', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-up-nopristine-'))
   const prevBak = process.env.AGARMOR_BACKUP_DIR
   process.env.AGARMOR_BACKUP_DIR = join(dir, 'global-backups')
@@ -166,11 +166,11 @@ test('layers/update：缺少出厂快照时 unfreeze 仍会解除只读锁', () 
     writeFileSync(yml, 'provider: generic\nurl: ' + FROZEN_URL + '\n')
     const cfg = { hostRoot, stateDir: join(dir, 'state'), freeze: { enabled: true } }
     mkdirSync(cfg.stateDir, { recursive: true })
-    freeze(cfg, { apply: true }) // 已冻结态，无快照，但上了只读
+    freeze(cfg, { apply: true }) // Trạng thái đã đóng băng, không có ảnh chụp nhưng đã đặt chỉ đọc
     const r = unfreeze(cfg, { apply: true })
     assert.equal(r.ok, false)
     assert.equal(r.reason, 'no-pristine')
-    // 解除只读后必须可写
+    // Sau khi gỡ thuộc tính chỉ đọc thì phải ghi lại được
     writeFileSync(yml, ORIG_YML)
     assert.ok(statSync(yml).size > 0)
   } finally {
@@ -180,7 +180,7 @@ test('layers/update：缺少出厂快照时 unfreeze 仍会解除只读锁', () 
   }
 })
 
-test('cli/install：--lite --apply 完成后必须落盘 applied 戳（不再永远显示 never applied）', async () => {
+test('cli/install: sau khi hoàn tất --lite --apply phải ghi dấu applied xuống đĩa (không còn hiển thị never applied mãi)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-stamp-lite-'))
   try {
     const geminiHome = join(dir, 'gemini')
@@ -201,7 +201,7 @@ test('cli/install：--lite --apply 完成后必须落盘 applied 戳（不再永
     const rc = await runInstall(cfg, { flags: { lite: true, apply: true }, opts: {} })
     assert.equal(rc, EXIT.OK)
     const stamp = readStamp(cfg)
-    assert.ok(stamp && stamp.at, 'install --apply 成功后必须写入 applied.json 戳')
+    assert.ok(stamp && stamp.at, 'Sau khi install --apply thành công phải ghi tệp dấu applied.json')
     assert.ok(stamp.layers?.baseline && stamp.layers?.rules && stamp.layers?.hooks)
   } finally {
     rmSync(dir, { recursive: true, force: true })

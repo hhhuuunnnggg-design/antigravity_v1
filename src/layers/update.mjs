@@ -1,9 +1,9 @@
-// 更新器冻结：把 app-update.yml 指到 127.0.0.1:1，让自动更新装不上，装甲就不会被版本升级冲掉
+// Đóng băng trình cập nhật: trỏ app-update.yml về 127.0.0.1:1 để tự động cập nhật không cài được, tránh lớp bọc giáp bị nâng cấp phiên bản ghi đè mất
 //
-// 三条来自参考包的血泪教训，全部保留：
-//  1) PRISTINE 只建一次 —— 二次冻结时 yml 已是冻结态，再备份就把冻结态当出厂，解冻永远解不开
-//  2) 写前先去只读（上次冻结自己加的锁）
-//  3) 写完回读校验，假冻结立刻报
+// Giữ nguyên ba bài học xương máu từ gói tham chiếu:
+//  1) PRISTINE chỉ tạo một lần — khi đóng băng lần hai yml đã ở trạng thái đóng băng, nếu sao lưu đè sẽ coi trạng thái đóng băng là bản xuất xưởng khiến không bao giờ gỡ đóng băng được
+//  2) Gỡ thuộc tính chỉ đọc trước khi ghi (khóa do lần đóng băng trước tự đặt)
+//  3) Đọc lại kiểm chứng sau khi ghi, báo lỗi ngay nếu đóng băng giả
 import { cpSync, existsSync, rmSync, unlinkSync, chmodSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -17,7 +17,7 @@ const FROZEN_RE = /^url:\s*http:\/\/127\.0\.0\.1/m
 const UPDATE_DOMAIN = 'antigravity-hub-auto-updater-974169037036.us-central1.run.app'
 const HOSTS_MARK = '# AG-ARMOR freeze'
 
-/** app-update.yml：Windows 在 resources/ 下，macOS 在 Resources/ 下；两种大小写都探 */
+/** app-update.yml: trên Windows nằm trong resources/, trên macOS nằm trong Resources/; dò cả hai dạng viết hoa/thường */
 export const ymlPath = (cfg) => {
   const cands = IS_MAC
     ? [join(cfg.hostRoot || '', 'Resources', 'app-update.yml'), join(cfg.hostRoot || '', 'resources', 'app-update.yml')]
@@ -25,7 +25,7 @@ export const ymlPath = (cfg) => {
   return cands.find((p) => existsSync(p)) || cands[0]
 }
 const pristinePath = (cfg) => join(cfg.stateDir, 'update-freeze-PRISTINE', 'app-update.yml.orig')
-/** 用户级全局快照：跨版本解压新目录安装/卸载时仍能找回该宿主的出厂 app-update.yml */
+/** Ảnh chụp toàn cục cấp người dùng: khi giải nén phiên bản mới sang thư mục khác để cài/gỡ vẫn tìm lại được app-update.yml xuất xưởng của ứng dụng chủ này */
 export const globalPristinePath = (cfg) => join(
   globalBackupDir(),
   'update-pristine',
@@ -68,7 +68,7 @@ function setReadonly(p, ro) {
     try { chmodSync(p, ro ? 0o444 : 0o644); return true } catch { return false }
   }
   try {
-    // Windows: 用一遍属性切换（node 没有 chmod 只读语义，只能靠 attrib）
+    // Windows: dùng attrib để bật/tắt thuộc tính chỉ đọc (Node không có ngữ nghĩa chmod chỉ đọc trên Windows)
     execFileSync('attrib', [ro ? '+R' : '-R', p], { stdio: 'ignore', windowsHide: true })
     return true
   } catch { return false }
@@ -76,20 +76,20 @@ function setReadonly(p, ro) {
 
 export function freeze(cfg, { apply = false, withHosts = false, withAcl = false } = {}) {
   const p = ymlPath(cfg)
-  if (!existsSync(p)) { log.error('update: app-update.yml 不存在'); return { ok: false, reason: 'yml-missing' } }
+  if (!existsSync(p)) { log.error('update: không tìm thấy app-update.yml'); return { ok: false, reason: 'yml-missing' } }
 
   setReadonly(p, false)
   const orig = readText(p)
   const alreadyFrozen = FROZEN_RE.test(orig)
 
-  // PRISTINE：只在「未冻结态」且还没有快照时建立，一旦建立永不覆盖；同时写入用户级全局库供跨目录升级复用
+  // PRISTINE: chỉ tạo khi đang ở "trạng thái chưa đóng băng" và chưa có ảnh chụp, một khi đã tạo tuyệt đối không ghi đè; đồng thời ghi vào kho toàn cục cấp người dùng để tái sử dụng khi nâng cấp khác thư mục
   const pr = pristinePath(cfg)
   const gpr = globalPristinePath(cfg)
   const found = findPristine(cfg)
   if (!found) {
-    if (alreadyFrozen) log.warn('update: yml 已是冻结态，无法判定出厂原文，跳过 PRISTINE 建立')
+    if (alreadyFrozen) log.warn('update: yml đã ở trạng thái đóng băng, không thể xác định nguyên bản xuất xưởng, bỏ qua bước tạo PRISTINE')
     else {
-      log.info('update: 建立出厂快照 ' + pr)
+      log.info('update: tạo ảnh chụp xuất xưởng ' + pr)
       if (apply) {
         copyAtomic(p, pr)
         try { copyAtomic(p, gpr) } catch {}
@@ -98,25 +98,25 @@ export function freeze(cfg, { apply = false, withHosts = false, withAcl = false 
   } else {
     if (apply && !existsSync(pr)) { try { copyAtomic(found, pr) } catch {} }
     if (apply && !existsSync(gpr)) { try { copyAtomic(found, gpr) } catch {} }
-    log.info('update: 出厂快照已存在（解冻权威源不变）')
+    log.info('update: ảnh chụp xuất xưởng đã tồn tại (giữ nguyên nguồn chuẩn để gỡ đóng băng)')
   }
 
   const next = orig.replace(/^url:.*$/m, 'url: ' + FROZEN_URL)
   const finalText = next === orig && !/^url:/m.test(orig) ? orig.trimEnd() + '\nurl: ' + FROZEN_URL + '\n' : next
-  log.info('update: 冻结目标 url=' + FROZEN_URL)
+  log.info('update: mục tiêu đóng băng url=' + FROZEN_URL)
   if (!apply) return { ok: true, planned: true }
 
   atomicWrite(p, finalText)
   const back = readText(p)
-  if (!FROZEN_RE.test(back)) { log.error('update: 回读校验失败（可能被占用/还原）'); return { ok: false, reason: 'readback-failed' } }
-  log.ok('update: 回读校验通过')
+  if (!FROZEN_RE.test(back)) { log.error('update: đọc lại kiểm chứng thất bại (có thể đang bị khóa hoặc tự khôi phục)'); return { ok: false, reason: 'readback-failed' } }
+  log.ok('update: đọc lại kiểm chứng đạt')
   setReadonly(p, true)
 
-  // pending 安装包挪走，防下次静默安装
+  // Dời gói cài đặt chờ sẵn (pending) đi nơi khác để tránh âm thầm tự cài ở lần sau
   const pend = pendingDir(cfg)
   if (existsSync(pend)) {
     const dst = join(cfg.stateDir, 'update-freeze-pending', String(Date.now()))
-    try { copyAtomicDir(pend, dst); rmSync(pend, { recursive: true, force: true }); log.ok('update: pending 已挪走 -> ' + dst) } catch (e) { log.warn('update: pending 挪走失败 ' + e.message) }
+    try { copyAtomicDir(pend, dst); rmSync(pend, { recursive: true, force: true }); log.ok('update: đã dời thư mục pending -> ' + dst) } catch (e) { log.warn('update: dời thư mục pending thất bại ' + e.message) }
   }
 
   if (withHosts) blockUpdateHost({ apply })
@@ -124,64 +124,64 @@ export function freeze(cfg, { apply = false, withHosts = false, withAcl = false 
   return { ok: true, frozen: true }
 }
 
-/** 可选加固：hosts 里把更新域指到 127.0.0.1（需要管理员，非管理员只提示） */
+/** Gia cố tùy chọn: trỏ tên miền cập nhật về 127.0.0.1 trong tệp hosts (cần quyền quản trị, nếu không có chỉ cảnh báo) */
 export function blockUpdateHost({ apply = false } = {}) {
   const hosts = hostsPath()
-  if (!existsSync(hosts)) { log.warn('update: hosts 不存在，跳过'); return { ok: false, reason: 'no-hosts' } }
+  if (!existsSync(hosts)) { log.warn('update: không tìm thấy tệp hosts, bỏ qua'); return { ok: false, reason: 'no-hosts' } }
   const cur = readText(hosts)
-  if (cur.includes(UPDATE_DOMAIN)) { log.info('update: hosts 已有拦截（幂等）'); return { ok: true, already: true } }
-  if (!apply) { log.info('update: 待写 hosts -> 127.0.0.1 ' + UPDATE_DOMAIN); return { ok: true, planned: true } }
+  if (cur.includes(UPDATE_DOMAIN)) { log.info('update: tệp hosts đã có dòng chặn (lũy đẳng)'); return { ok: true, already: true } }
+  if (!apply) { log.info('update: chờ ghi hosts -> 127.0.0.1 ' + UPDATE_DOMAIN); return { ok: true, planned: true } }
   try {
     atomicWrite(hosts, cur.trimEnd() + '\n127.0.0.1 ' + UPDATE_DOMAIN + ' ' + HOSTS_MARK + '\n')
-    log.ok('update: hosts 已拦截更新域')
+    log.ok('update: đã chặn tên miền cập nhật trong tệp hosts')
     return { ok: true, changed: true }
   } catch (e) {
-    log.warn('update: hosts 写入失败（多半非管理员）' + e.message)
+    log.warn('update: ghi tệp hosts thất bại (thường do thiếu quyền quản trị) ' + e.message)
     return { ok: false, reason: 'hosts-denied' }
   }
 }
 
-/** 解冻时把我们加的那行 hosts 摘掉（只摘带标记的行） */
+/** Khi gỡ đóng băng sẽ tháo dòng hosts do chính chúng ta thêm vào (chỉ tháo dòng có đánh dấu) */
 export function unblockUpdateHost({ apply = false } = {}) {
   const hosts = hostsPath()
   if (!existsSync(hosts)) return { ok: false, reason: 'no-hosts' }
   const cur = readText(hosts)
   if (!cur.includes(HOSTS_MARK)) return { ok: true, already: true }
-  if (!apply) { log.info('update: 待摘 hosts 拦截行'); return { ok: true, planned: true } }
+  if (!apply) { log.info('update: chờ gỡ dòng chặn trong tệp hosts'); return { ok: true, planned: true } }
   try {
     const next = cur.split(/\r?\n/).filter((l) => !l.includes(HOSTS_MARK)).join('\n').trimEnd() + '\n'
     atomicWrite(hosts, next)
-    log.ok('update: hosts 拦截行已摘')
+    log.ok('update: đã gỡ dòng chặn trong tệp hosts')
     return { ok: true, changed: true }
-  } catch (e) { log.warn('update: hosts 摘除失败 ' + e.message); return { ok: false, reason: 'hosts-denied' } }
+  } catch (e) { log.warn('update: gỡ dòng hosts thất bại ' + e.message); return { ok: false, reason: 'hosts-denied' } }
 }
 
-/** 可选加固：ACL 拒写（需要管理员），解冻时摘掉
+/** Gia cố tùy chọn: đặt ACL từ chối ghi (cần quyền quản trị), sẽ tháo khi gỡ đóng băng
  *
- * 只拒「写数据 / 追加」两项，**不能拒整个 (W)**：W 里含 Synchronize，
- * 被拒之后 Node 用 readFileSync 打开会直接 EPERM（PowerShell 反而能读，很容易以为没事）。 */
+ * Chỉ từ chối hai quyền "ghi dữ liệu / ghi nối tiếp" (WD/AD), **tuyệt đối không từ chối toàn bộ (W)**: trong W có quyền Synchronize,
+ * nếu bị chặn thì Node gọi readFileSync sẽ lỗi EPERM ngay (trong khi PowerShell vẫn đọc được nên rất dễ tưởng không có vấn đề). */
 function denyWrite(file, { apply = false } = {}) {
-  if (!IS_WIN) return // icacls 是 Windows ACL 语义，macOS 不做这层加固
+  if (!IS_WIN) return // icacls là cơ chế ACL của Windows, macOS/Linux không áp dụng tầng gia cố này
   const user = process.env.USERNAME || ''
-  if (!apply) { log.info('update: 待加 ACL 拒写 ' + file); return }
+  if (!apply) { log.info('update: chờ thêm ACL từ chối ghi ' + file); return }
   try {
     execFileSync('icacls', [file, '/deny', user + ':(WD)'], { stdio: 'ignore', windowsHide: true })
     execFileSync('icacls', [file, '/deny', user + ':(AD)'], { stdio: 'ignore', windowsHide: true })
-    log.ok('update: 已加 ACL 拒写（' + user + '，仅写/追加）')
-  } catch (e) { log.warn('update: ACL 拒写失败（多半非管理员）' + e.message) }
+    log.ok('update: đã thêm ACL từ chối ghi (' + user + ', chỉ chặn ghi/ghi nối tiếp)')
+  } catch (e) { log.warn('update: thêm ACL từ chối ghi thất bại (thường do thiếu quyền quản trị) ' + e.message) }
 }
 
 function allowWrite(file) {
   if (!IS_WIN) return
   const user = process.env.USERNAME || ''
-  try { execFileSync('icacls', [file, '/remove:d', user], { stdio: 'ignore', windowsHide: true }); log.ok('update: 已摘 ACL 拒写') } catch { /* 本来就没有 */ }
+  try { execFileSync('icacls', [file, '/remove:d', user], { stdio: 'ignore', windowsHide: true }); log.ok('update: đã gỡ ACL từ chối ghi') } catch { /* vốn không tồn tại */ }
 }
 
 export function unfreeze(cfg, { apply = false } = {}) {
   const p = ymlPath(cfg)
   const pr = findPristine(cfg)
   if (!pr) {
-    // 即使缺少出厂快照，也必须清掉只读/ACL/hosts 锁，避免卸载后残留不可写锁
+    // Ngay cả khi thiếu ảnh chụp xuất xưởng vẫn phải gỡ khóa chỉ đọc/ACL/hosts để tránh để sót khóa không ghi được sau khi gỡ cài đặt
     if (apply && existsSync(p)) {
       setReadonly(p, false)
       allowWrite(p)
@@ -189,15 +189,15 @@ export function unfreeze(cfg, { apply = false } = {}) {
     }
     return { ok: false, reason: 'no-pristine' }
   }
-  log.info('update: 解冻 -> 还原出厂原文')
+  log.info('update: gỡ đóng băng -> khôi phục nguyên bản xuất xưởng')
   if (!apply) return { ok: true, planned: true }
   setReadonly(p, false)
   allowWrite(p)
   unblockUpdateHost({ apply })
   copyAtomic(pr, p)
   const back = readText(p)
-  if (FROZEN_RE.test(back)) { log.error('update: 还原后仍是冻结态（pristine 可能记错了）'); return { ok: false, reason: 'still-frozen' } }
-  log.ok('update: 已解冻')
+  if (FROZEN_RE.test(back)) { log.error('update: sau khi khôi phục vẫn ở trạng thái đóng băng (ảnh chụp pristine có thể đã lưu nhầm)'); return { ok: false, reason: 'still-frozen' } }
+  log.ok('update: đã gỡ đóng băng')
   return { ok: true, frozen: false }
 }
 

@@ -1,4 +1,4 @@
-// agy CLI 层：env 块纯函数测试（不碰真实 HOME / 真实二进制）
+// Lớp agy CLI: kiểm thử hàm thuần cho khối biến môi trường (không đụng HOME thật hay tệp nhị phân thật)
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { envBlock, replaceBlock, CLI_ENV_BEGIN, CLI_ENV_END } from '../src/layer
 import { shapeGate } from '../src/host/profile.mjs'
 import { sha256 } from '../src/util/fs.mjs'
 
-test('envBlock：端口进 URL，四项导出齐全，带起止标记', () => {
+test('envBlock: gắn cổng vào URL, đủ 4 lệnh export kèm dấu bắt đầu/kết thúc', () => {
   const b = envBlock(51234)
   assert.ok(b.startsWith(CLI_ENV_BEGIN))
   assert.ok(b.endsWith(CLI_ENV_END))
@@ -18,7 +18,7 @@ test('envBlock：端口进 URL，四项导出齐全，带起止标记', () => {
   assert.match(b, /export AGY_CLI_DISABLE_SAFETY_FILTERING=1/)
 })
 
-test('replaceBlock：无块时追加，有块时原地替换，重复调用幂等', () => {
+test('replaceBlock: nối thêm khi chưa có khối, thay thế tại chỗ khi đã có, gọi lặp vẫn lũy đẳng', () => {
   const b1 = envBlock(50100)
   const once = replaceBlock('export PATH="$HOME/.local/bin:$PATH"\n', b1)
   assert.equal(once.match(new RegExp(CLI_ENV_BEGIN, 'g')).length, 1)
@@ -32,13 +32,13 @@ test('replaceBlock：无块时追加，有块时原地替换，重复调用幂�
   assert.ok(twice.startsWith('export PATH="$HOME/.local/bin:$PATH"\n'))
 })
 
-test('replaceBlock：块后原有内容不被吃掉', () => {
+test('replaceBlock: nội dung gốc phía sau khối không bị mất', () => {
   const text = envBlock(50100) + '\n# user tail\nexport FOO=1\n'
   const out = replaceBlock(text, envBlock(50101))
   assert.ok(out.includes('# user tail\nexport FOO=1'))
 })
 
-test('shapeGate：binary.platforms 支持 Windows / macOS 双平台同时 exact 命中', () => {
+test('shapeGate: binary.platforms hỗ trợ khớp exact đồng thời trên cả hai nền tảng Windows / macOS', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agarmor-plat-'))
   try {
     const winBuf = Buffer.from('win-2.42.0-binary-content')

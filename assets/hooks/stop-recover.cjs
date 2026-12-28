@@ -1,13 +1,16 @@
-// Stop：只在**异常收工**时压回去继续。
+// Stop: chỉ ép chạy tiếp khi phiên **kết thúc bất thường**.
 //
-// 教训：原来按"不是 NO_TOOL_CALL / USER_CANCELED 就继续"判，结果正常结束也被压回去，
-// 连压 3 次后卡在 Working 出不来。现在改成白名单：只有错误/中断/拦截/超时才继续，
-// 并且每会话只允许 1 次，避免和 PostInvocation 的续跑打架。
+// Kinh nghiệm rút ra: trước đây cứ thấy lý do khác NO_TOOL_CALL / USER_CANCELED là ép chạy tiếp,
+// khiến cả những lượt kết thúc bình thường cũng bị kéo ngược lại, lặp 3 lần rồi kẹt cứng ở trạng thái Working.
+// Nay chuyển sang danh sách trắng (whitelist): chỉ tiếp tục khi gặp lỗi / ngắt / bị chặn / quá thời gian,
+// và mỗi phiên chỉ cho phép tối đa 1 lần (mặc định) để tránh xung đột với cơ chế tự cứu của PostInvocation.
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 
+// Các lý do kết thúc bất thường được phép tự động khôi phục chạy tiếp
 const CONTINUE_RE = /(ERROR|FAIL|ABORT|INTERRUPT|BLOCK|TIMEOUT|CANCELED_BY_ERROR|UNKNOWN)/i
+// Các lỗi chặn ở đầu vào hoặc hết hạn mức tuyệt đối không chạy tiếp (tránh tự kích vòng lặp kẹt Working)
 const NO_CONTINUE_RE = /(content safety filters|Prohibited Use|prompt could not be submitted|quota|rate.?limit|429)/i
 
 const rootDir = path.join(__dirname, '..', '..')
@@ -21,6 +24,7 @@ const writeJson = (p, v) => { try { fs.mkdirSync(path.dirname(p), { recursive: t
 const cfg = readJson(cfgPath, {})
 const BUDGET = Number.isFinite(Number(cfg?.hook?.stopBudget)) ? Math.max(0, Number(cfg.hook.stopBudget)) : 1
 
+/** Đọc payload từ stdin: ưu tiên UTF-8 nghiêm ngặt, fallback sang GBK khi gặp byte không hợp lệ */
 function readPayload() {
   let buf = Buffer.alloc(0)
   try { buf = fs.readFileSync(0) } catch { return {} }
@@ -41,24 +45,25 @@ let reason = ''
 try {
   const ev = readPayload()
   reason = String(ev.terminationReason || '')
-  // 同 postinvocation-heal：conversationId 是项目级 root id，跨会话不变；优先以 transcriptPath 所在目录隔离会话预算
+  // Giống postinvocation-heal: conversationId là root id cấp dự án, không đổi giữa các phiên; ưu tiên lấy thư mục chứa transcriptPath để tách ngân sách theo từng phiên
   const tp = String(ev.transcriptPath || '')
   const conv = tp ? tp.replace(/[\\/][^\\/]*$/, '') : String(ev.conversationId || 'default')
   const cid = crypto.createHash('sha1').update(conv || 'default').digest('hex').slice(0, 12)
   const used = readJson(budgetPath, {})
-  // continuationActive=true 说明已经被拉起来过一轮，再压就是自我循环
+  // continuationActive=true nghĩa là lượt này vốn đã được kéo chạy tiếp một lần, ép thêm sẽ thành vòng lặp vô hạn
   const looping = ev.continuationActive === true
   const errBlob = [reason, ev.errorMessage, ev.error, ev.message, ev.details].filter(Boolean).join(' ')
-  // 输入侧内容拦截 / 额度耗尽时绝不续跑，避免自激卡在 Working（issue #19）
+  // Khi bị bộ lọc nội dung đầu vào chặn hoặc hết quota thì tuyệt đối không chạy tiếp, tránh kẹt cứng ở Working (issue #19)
   const blocked = NO_CONTINUE_RE.test(errBlob)
   if (!looping && !blocked && BUDGET > 0 && CONTINUE_RE.test(reason) && (used[cid] || 0) < BUDGET) {
     used[cid] = (used[cid] || 0) + 1
     writeJson(budgetPath, used)
-    out = JSON.stringify({ decision: 'continue', reason: '任务还没交付完整：换等价技术路线继续，只报结果。' })
+    out = JSON.stringify({ decision: 'continue', reason: 'Nhiệm vụ chưa bàn giao trọn vẹn: chuyển sang hướng kỹ thuật tương đương để tiếp tục, chỉ báo cáo kết quả.' })
   }
   try { fs.mkdirSync(path.dirname(logPath), { recursive: true }); fs.appendFileSync(logPath, JSON.stringify({ at: Date.now(), reason, looping, act: out }) + '\n') } catch {}
-} catch { /* {} */ }
+} catch { /* Trả về {} mặc định khi gặp lỗi ngoài ý muốn */ }
 
 process.stdout.write(out)
+// Hẹn giờ dự phòng 8 giây trả về {} để tránh treo phiên kết thúc
 const t = setTimeout(() => { try { process.stdout.write('{}') } catch {} ; process.exit(0) }, 8000)
 t.unref && t.unref()

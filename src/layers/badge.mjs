@@ -1,48 +1,49 @@
-// 角标 + 背景水印：往 Electron 主进程塞一段「页面每次加载后注入 UI」的代码
+// Huy hiệu góc + watermark nền: tiêm vào tiến trình chính Electron một đoạn mã "chèn UI mỗi khi trang tải xong"
 //
-// 为什么不走 CDP：宿主默认不开 9222，开还要改快捷方式。主进程的
-// web-contents-created / did-finish-load 是现成钩子，不需要外部端口。
+// Lý do không đi qua CDP: ứng dụng chủ mặc định không mở cổng 9222, muốn mở phải sửa lối tắt. Tiến trình chính
+// đã có sẵn hook web-contents-created / did-finish-load, không cần mở cổng bên ngoài.
 //
-// 抗丢失（踩过）：只挂一次 did-finish-load，SPA 重渲染或刷新就没了。
-// 现在四重时机 + 5 次轮询补插，且对"钩子注册前就已经开着的窗口"也补一遍。
+// Chống mất UI (kinh nghiệm thực tế): nếu chỉ gắn did-finish-load một lần, khi SPA render lại hoặc tải lại trang sẽ bị mất.
+// Hiện dùng 4 thời điểm sự kiện + 5 lần polling chèn bù, đồng thời xử lý cả các cửa sổ đã mở trước khi đăng ký hook.
 import { readEntry } from '../host/asar/read.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const MARK = '/* agarmor-badge v17 */'
+export const MARK = '/* agarmor-badge v18 */'
 export const OLD_MARKS = [
   '/* agarmor-badge v1 */', '/* agarmor-badge v2 */', '/* agarmor-badge v3 */', '/* agarmor-badge v4 */',
   '/* agarmor-badge v5 */', '/* agarmor-badge v6 */', '/* agarmor-badge v7 */', '/* agarmor-badge v8 */',
   '/* agarmor-badge v9 */', '/* agarmor-badge v10 */', '/* agarmor-badge v11 */', '/* agarmor-badge v12 */',
-  '/* agarmor-badge v13 */', '/* agarmor-badge v14 */', '/* agarmor-badge v15 */', '/* agarmor-badge v16 */', MARK,
+  '/* agarmor-badge v13 */', '/* agarmor-badge v14 */', '/* agarmor-badge v15 */', '/* agarmor-badge v16 */',
+  '/* agarmor-badge v17 */', MARK,
 ]
-export const TEXT = '无限N代'
+export const TEXT = 'Nguyễn Đình Hùng'
 export const SOURCE = 'https://openorigin.link/'
 export const TARGET_ENTRY = '/dist/main.js'
-// 2.41.1 起渲染进程页面是 http://127.0.0.1:<port>（2.39 及以前是 https）。
-// 只认 https 会把整页跳过 —— 角标永远注不进去，这里两种都放行。
+// Từ phiên bản 2.41.1 trở đi, trang tiến trình render là http://127.0.0.1:<port> (bản 2.39 trở về trước là https).
+// Nếu chỉ nhận https thì toàn bộ trang sẽ bị bỏ qua — huy hiệu góc sẽ không bao giờ được tiêm vào, nên ở đây cho phép cả hai.
 export const HUB_RE = '^https?:\\/\\/127\\.0\\.0\\.1'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const B64_PATH = join(HERE, '..', '..', 'assets', 'logo-neon-wm.b64')
 
-/** 背景水印图（base64 webp，透明底） */
+/** Ảnh watermark nền (base64 webp, nền trong suốt) */
 export function logoSrc() {
   if (!existsSync(B64_PATH)) return ''
   return 'data:image/webp;base64,' + readFileSync(B64_PATH, 'utf8').trim()
 }
 
 /**
- * 生成注入渲染进程的脚本。
- * watermark=false 只留角标：不插水印节点，也不把应用底色打透明
- * （打透明是为了让水印透出来，水印关掉后必须一起停，否则正文会浮在窗口底色上）。
+ * Tạo đoạn script tiêm vào tiến trình render.
+ * watermark=false chỉ giữ huy hiệu góc: không chèn nút watermark và cũng không đặt nền ứng dụng thành trong suốt
+ * (đặt nền trong suốt chỉ để làm lộ watermark; khi tắt watermark bắt buộc phải dừng cùng lúc, tránh chữ bị nổi lên nền cửa sổ).
  */
 export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
-  // 水印相关的样式：水印本体 + 把应用底色打透明（后者是水印能透出来的前提）
+  // Style liên quan tới watermark: phần thân watermark + đặt nền ứng dụng thành trong suốt (điều kiện để watermark hiển thị ra)
   const wmCss = watermark
     ? [
-      /* 背景水印：用原图 logo，整窗居中；放到内容背后（z=-1），应用自己的白底被打透明后就能透出来 */
+      /* Watermark nền: dùng ảnh logo gốc, căn giữa toàn cửa sổ; đặt phía sau nội dung (z=-1) để hiện ra sau khi nền trắng của ứng dụng được làm trong suốt */
       '#agarmor-watermark{position:fixed;left:0;top:0;display:flex;align-items:center;justify-content:center;',
       'pointer-events:none;z-index:-1;user-select:none;transition:none;overflow:hidden}',
       '#agarmor-watermark img{width:auto;max-width:100%;max-height:100%;height:auto;',
@@ -50,20 +51,20 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
       '#agarmor-watermark span{white-space:nowrap;font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;',
       'font-weight:900;font-style:italic;color:#3CFF2E;opacity:.7;',
       'text-shadow:0 0 22px rgba(60,255,46,.75),0 0 60px rgba(60,255,46,.45)}',
-      /* 隐藏应用自带的白底 / 面板底色，让 logo 成为背景 */
+      /* Ẩn nền trắng / màu nền panel mặc định của ứng dụng để logo làm nền */
       'html,body{background:transparent!important}',
       '.agy-home{background:transparent!important}',
-      /* 顺手把应用自带的那个灰色 A 标记收掉，背景只留我们的 logo */
+      /* Ẩn luôn biểu tượng chữ A màu xám mặc định của ứng dụng để nền chỉ giữ lại logo của ta */
       'svg.home-greeting-mark{display:none!important}',
     ].join('')
     : ''
 
   return `(() => {
-  const V = 23
+  const V = 24
   const WM = ${watermark ? 'true' : 'false'}
   const LOGO = ${JSON.stringify(watermark ? logoSrcUrl : '')}
 
-  // 样式与水印放在版本守卫之前：样式升级必须能打进已有的 style 节点
+  // Đặt style và watermark trước chốt kiểm tra phiên bản: khi nâng cấp style vẫn phải cập nhật được vào thẻ style hiện có
   const ensureStyles = () => {
     try {
       let st = document.getElementById('agarmor-badge-style')
@@ -73,8 +74,8 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
         document.documentElement.appendChild(st)
       }
       st.textContent = [
-        /* 角标：白底 + 绿字，单一色调，不用荧光 */
-        '#agarmor-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:999px;',
+        /* Huy hiệu góc: nền trắng + chữ xanh lá, đơn sắc, không dùng màu neon */
+        '#agarmor-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:999px;white-space:nowrap;',
         'background:#ffffff;color:#12b76a;border:1px solid rgba(18,183,106,.55);',
         'font:700 13px/1.5 system-ui,"Segoe UI",sans-serif;letter-spacing:.6px;cursor:pointer;user-select:none;',
         'box-shadow:0 2px 10px rgba(0,0,0,.16);transition:transform .16s ease,box-shadow .16s ease}',
@@ -99,7 +100,7 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
         w.id = 'agarmor-watermark'
         document.documentElement.appendChild(w)
       }
-      // 版本不符 / 节点类型不对（上一版可能留了 span 或 img）→ 整个重建
+      // Phiên bản không khớp / sai loại nút con (bản cũ có thể để lại span hoặc img) -> dựng lại toàn bộ
       const wantImg = Boolean(LOGO)
       const first = w.firstElementChild
       const ok = w.dataset.v === String(V) && first && ((wantImg && first.tagName === 'IMG') || (!wantImg && first.tagName === 'SPAN'))
@@ -127,17 +128,17 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
   const d = EXIST || document.createElement('div')
   d.id = 'agarmor-badge'
   d.innerHTML = '<span class="ag-dot"></span><span>${TEXT}</span>'
-  d.title = '项目来源 O站 ${SOURCE} · AI 技术研究开源论坛'
+  d.title = '${TEXT} · ${SOURCE}'
   Object.assign(d.style, {
     position: 'fixed', left: '0px', top: '0px', right: 'auto', bottom: 'auto', zIndex: '2147483001',
   })
   d.onclick = () => { try { window.open(${JSON.stringify(SOURCE)}, '_blank') } catch (e) {} }
-  // 挂在 documentElement 而不是 body：SPA 首屏会把 body 的子节点整片换掉
+  // Gắn vào documentElement thay vì body: màn hình đầu của SPA có thể thay thế toàn bộ nút con của body
   if (!d.isConnected) document.documentElement.appendChild(d)
   window.__agarmorBadgeV = V
   try { d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }) } catch (e) {}
 
-  // 找输入框：contenteditable / textarea / role=textbox，取视口下半部、靠中间、面积最大的那个
+  // Tìm ô nhập liệu: contenteditable / textarea / role=textbox, chọn phần tử ở nửa dưới khung nhìn, gần giữa và có diện tích lớn nhất
   const findAnchor = () => {
     const sel = '[contenteditable="true"], textarea, [role="textbox"]'
     let best = null, bestArea = 0
@@ -160,13 +161,13 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
     return card
   }
 
-  // 把应用自带的整屏底色打透明（只动近乎满屏的元素，卡片和小面板不碰）
+  // Đặt nền toàn màn hình mặc định của ứng dụng thành trong suốt (chỉ chạm phần tử gần phủ kín màn hình, không chạm thẻ card và panel nhỏ)
   const hideAppBackground = () => {
     if (!WM) return
     try {
       const vw = innerWidth, vh = innerHeight
       const mine = document.getElementById('agarmor-watermark')
-      // 多跑几趟：把一层打透明，下一层才会露出来
+      // Chạy nhiều lượt: làm trong suốt lớp này thì lớp kế tiếp bên dưới mới lộ ra
       for (let pass = 0; pass < 3; pass++) {
         for (const el of document.querySelectorAll('body, body *')) {
           if (el === mine || (mine && mine.contains(el))) continue
@@ -186,11 +187,11 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
   }
 
   const place = () => {
-    if (!d.isConnected) document.documentElement.appendChild(d) // 被 SPA 清掉就补回
+    if (!d.isConnected) document.documentElement.appendChild(d) // Gắn lại nếu bị SPA xóa mất
     ensureWatermark()
     hideAppBackground()
 
-    // 水印按**窗口**居中（背景居中就是整窗正中，不跟着侧栏/输入框跑）
+    // Căn watermark theo chính giữa **cửa sổ** (nền luôn ở chính giữa cửa sổ, không dịch chuyển theo thanh bên / ô nhập)
     if (WM) {
       const wm = document.getElementById('agarmor-watermark')
       const span = wm && wm.firstElementChild
@@ -238,16 +239,16 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
 })()`
 }
 
-/** 兼容旧调用（默认只留角标，不插背景水印） */
+/** Tương thích cách gọi cũ (mặc định chỉ giữ huy hiệu góc, không chèn watermark nền) */
 export const BADGE_JS = badgeJs('', { watermark: false })
 
-/** 按配置生成：divert/badge 走同一份 config，水印默认关闭（显式 watermark.enabled === true 才开） */
+/** Sinh mã theo cấu hình: divert/badge dùng chung một config, watermark mặc định tắt (chỉ bật khi watermark.enabled === true) */
 export const badgeJsFor = (cfg) => {
   const wm = cfg?.watermark?.enabled === true
   return badgeJs(wm ? logoSrc() : '', { watermark: wm })
 }
 
-/** 主进程侧：四重时机 + 轮询补插 + 处理已存在的窗口 */
+/** Phía tiến trình chính: 4 thời điểm sự kiện + polling chèn bù + xử lý các cửa sổ đang mở sẵn */
 export function badgeBlock(opts = {}) {
   const wm = opts?.watermark === true
   const js = JSON.stringify(badgeJs(wm ? logoSrc() : '', { ...opts, watermark: wm }))
@@ -284,7 +285,7 @@ export function badgeBlock(opts = {}) {
   ].join('\n')
 }
 
-/** 检查已注入的角标块是否与目标 watermark 开关一致 */
+/** Kiểm tra khối huy hiệu góc đã tiêm có khớp công tắc watermark mong muốn hay không */
 export function badgeMatchesWatermark(text, watermark = false) {
   if (!text || !text.includes(MARK)) return false
   const i = text.lastIndexOf(MARK)
@@ -293,7 +294,7 @@ export function badgeMatchesWatermark(text, watermark = false) {
   return tail.includes(want)
 }
 
-/** 幂等注入：已是当前版且水印开关一致就 noop；旧版或开关变化时先切尾巴再追加新版 */
+/** Tiêm lũy đẳng: nếu đã là bản hiện tại và khớp công tắc watermark thì bỏ qua (noop); nếu là bản cũ hoặc đổi công tắc thì cắt đuôi cũ rồi nối bản mới */
 export function injectBadge(asar, mainPath = TARGET_ENTRY, opts = {}) {
   const src = readEntry(asar, mainPath)
   if (!src) return { ok: false, why: 'main-missing' }

@@ -1,4 +1,4 @@
-// L3 asar 层：常量重写 + 重打包（永远从 .armor-orig 原件起算）
+// Tầng L3 asar: viết lại hằng số + đóng gói lại (luôn tính từ bản gốc .armor-orig)
 import { existsSync, readFileSync, renameSync, copyFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readText, sha256 } from '../util/fs.mjs'
@@ -13,11 +13,11 @@ import { injectBadge, badgeMatchesWatermark, MARK as BADGE_MARK } from './badge.
 const localBase = (cfg) => `http://127.0.0.1:${cfg.divert.port}`
 
 /**
- * macOS 专有：Electron 的 AsarIntegrity 校验。
- * Info.plist 里 ElectronAsarIntegrity['Resources/app.asar'].hash = SHA256(asar 头部 JSON 字节 [16, 16+jsonLen))，
- * 对不上 Electron 在加载 main.js 之前就整体拒绝（跟签名无关，先于签名查）。Windows 构建没有这道校验，
- * 所以上游 ide 层不需要、也没有处理它；macOS 上重打包必须同步改 plist，否则应用静默起不来。
- * 先算好新 plist 文本、校验替换真的发生，再落 asar —— 对不上就整层放弃，不留半成品。
+ * Dành riêng cho macOS: kiểm tra toàn vẹn ElectronAsarIntegrity của Electron.
+ * Trong Info.plist có ElectronAsarIntegrity['Resources/app.asar'].hash = SHA256(byte phần đầu JSON của asar [16, 16+jsonLen)),
+ * nếu không khớp thì Electron sẽ từ chối tải ngay trước khi chạy main.js (độc lập và chạy trước bước kiểm tra chữ ký). Bản build Windows không có bước kiểm tra này,
+ * nên tầng ide phía trên không cần và không xử lý; trên macOS bắt buộc phải đồng bộ lại plist khi đóng gói lại, nếu không ứng dụng sẽ âm thầm không khởi động được.
+ * Luôn tính sẵn nội dung plist mới và xác nhận việc thay thế có hiệu lực rồi mới ghi asar — nếu không khớp thì hủy cả tầng, không để lại sản phẩm dang dở.
  */
 export function planAsarIntegritySync(cfg, asarBuf) {
   if (!IS_MAC || !cfg.hostRoot) return null
@@ -37,7 +37,7 @@ export function planAsarIntegritySync(cfg, asarBuf) {
 function applyIntegritySync(plan) {
   if (!plan) return
   atomicWrite(plan.plist, plan.text)
-  log.ok('ide: Info.plist ElectronAsarIntegrity 已同步 ' + plan.hash.slice(0, 12) + '…')
+  log.ok('ide: đã đồng bộ ElectronAsarIntegrity trong Info.plist ' + plan.hash.slice(0, 12) + '…')
 }
 
 export function status(cfg, profile) {
@@ -49,8 +49,8 @@ export function status(cfg, profile) {
   const loc = locateDefaultsModule(asar, spec)
   if (!loc.ok) return { layer: 'ide', pending: 1, notes: [loc.why] }
   const consts = constantsOf(readEntry(asar, loc.path).toString('utf8'))
-  // 端口也要对得上：改道已落盘、但 divert 顺延过端口时 asar 指的会是旧端口，
-  // 只认 "127.0.0.1:" 会把这种错位判成 aligned，账号就掉。
+  // Cổng cũng phải khớp chính xác: nếu bản vá chuyển hướng đã ghi xuống đĩa nhưng divert đã dời sang cổng mới thì asar vẫn trỏ vào cổng cũ;
+  // chỉ kiểm tra "127.0.0.1:" sẽ đánh giá nhầm lệch cổng này là aligned khiến tài khoản bị ngắt kết nối.
   const base = localBase(cfg)
   const isLocal = consts.length > 0 && consts.every((c) => c.includes(base))
   const localAnyPort = consts.length > 0 && consts.every((c) => c.includes('127.0.0.1:'))
@@ -67,7 +67,7 @@ export function status(cfg, profile) {
   return { layer: 'ide', pending: notes.length, notes, local: isLocal, badged, unpacked: asar.unpacked.length, hasOrig }
 }
 
-/** 从原件（没有就先拿当前 live 当原件，前提是 live 还没被改过）准备只读源 */
+/** Chuẩn bị nguồn chỉ đọc từ bản gốc (nếu chưa có thì tạm dùng bản live hiện tại, với điều kiện bản live chưa từng bị sửa đổi) */
 function sourceFor(cfg) {
   if (existsSync(cfg.asarOrigPath)) return { path: cfg.asarOrigPath, pristine: true }
   const cur = openAsar(cfg.asarPath)
@@ -78,9 +78,9 @@ function sourceFor(cfg) {
 }
 
 /**
- * 第三方补丁保留（Issue #46：如第三方汉化插件修改了 app.asar 里的 UI/NLS 文件）：
- * 对比出厂原件 origAsar 与当前磁盘上的 liveAsar，除我们自己接管的模块（lsDefaults / main.js）外，
- * 凡是字节哈希发生过变化的条目一律原样带入本次重打包的 overrides，做到「装/升级破甲不冲掉汉化包」。
+ * Bảo toàn bản vá bên thứ ba (Issue #46: ví dụ plugin bản địa hóa chỉnh sửa tệp UI/NLS trong app.asar):
+ * So sánh bản gốc xuất xưởng origAsar với liveAsar hiện có trên đĩa; ngoài các mô-đun do chính chúng ta tiếp quản (lsDefaults / main.js),
+ * mọi mục có hàm băm byte thay đổi đều được đưa nguyên vẹn vào overrides của lần đóng gói lại này, đảm bảo "cài/nâng cấp bọc giáp không xóa mất gói bản địa hóa".
  */
 export function collectThirdPartyOverrides(origAsar, liveAsar, ownPaths = new Set()) {
   const preserved = new Map()
@@ -100,32 +100,32 @@ export function collectThirdPartyOverrides(origAsar, liveAsar, ownPaths = new Se
 export function install(cfg, { apply = false, profile = null } = {}) {
   const st = status(cfg, profile)
   if (st.pending === 0) { log.info('ide: already local (noop)'); return { changed: false } }
-  if (st.notes.includes('asar-missing')) { log.error('ide: app.asar 不存在'); return { changed: false, reason: 'missing' } }
+  if (st.notes.includes('asar-missing')) { log.error('ide: không tìm thấy app.asar'); return { changed: false, reason: 'missing' } }
 
   const src = sourceFor(cfg)
   if (!src.pristine) {
-    log.error('ide: 当前 asar 已指向本地但缺原件备份 —— 跑 rollback --layer=ide 需要原件，先补备份再继续')
+    log.error('ide: app.asar hiện tại đã trỏ về cục bộ nhưng thiếu bản sao lưu gốc — lệnh rollback --layer=ide cần bản gốc, hãy bổ sung bản sao lưu trước khi tiếp tục')
     return { changed: false, reason: 'missing-original-backup' }
   }
   const asar = openAsar(src.path)
   assertCanPack(asar)
   const spec = profile?.asar?.defaultsModule || {}
   const loc = locateDefaultsModule(asar, spec)
-  if (!loc.ok) { log.error('ide: ' + loc.why + '（' + (loc.hits || []).length + ' 个候选）'); return { changed: false, reason: loc.why } }
+  if (!loc.ok) { log.error('ide: ' + loc.why + ' (' + (loc.hits || []).length + ' ứng viên)'); return { changed: false, reason: loc.why } }
   const rw = rewriteEndpoints(asar, { modulePath: loc.path, base: localBase(cfg) })
-  if (!rw.ok) { log.error('ide: 重写失败 ' + rw.why); return { changed: false, reason: rw.why } }
+  if (!rw.ok) { log.error('ide: viết lại endpoint thất bại ' + rw.why); return { changed: false, reason: rw.why } }
 
-  log.info(`ide: 模块 ${loc.path}  ${rw.before.join(' | ')} → ${rw.after.join(' | ')}`)
+  log.info(`ide: mô-đun ${loc.path}  ${rw.before.join(' | ')} → ${rw.after.join(' | ')}`)
   const overrides = new Map([[loc.path, rw.override]])
 
   if (cfg.badge?.enabled) {
     const bd = injectBadge(asar, undefined, { watermark: cfg.watermark?.enabled === true })
-    if (!bd.ok) log.warn('ide: 角标注入失败 ' + bd.why)
-    else if (bd.changed) { overrides.set(bd.path, bd.override); log.info('ide: 角标已准备（' + bd.path + '）') }
-    else log.info('ide: 角标已存在')
+    if (!bd.ok) log.warn('ide: tiêm huy hiệu thất bại ' + bd.why)
+    else if (bd.changed) { overrides.set(bd.path, bd.override); log.info('ide: đã chuẩn bị huy hiệu (' + bd.path + ')') }
+    else log.info('ide: huy hiệu đã tồn tại')
   }
 
-  // 若用户曾在已装甲的 app.asar 上装过第三方汉化/主题补丁，保留这些非冲突条目不被原件重打包冲掉（Issue #46）
+  // Nếu người dùng từng cài bản vá bản địa hóa/giao diện bên thứ ba lên app.asar đã bọc giáp, giữ lại các mục không xung đột để không bị đóng gói lại từ bản gốc ghi đè (Issue #46)
   if (cfg.ide?.preserveThirdParty !== false && src.path === cfg.asarOrigPath && existsSync(cfg.asarPath)) {
     try {
       const liveAsar = openAsar(cfg.asarPath)
@@ -133,9 +133,9 @@ export function install(cfg, { apply = false, profile = null } = {}) {
       const thirdParty = collectThirdPartyOverrides(asar, liveAsar, ownPaths)
       if (thirdParty.size > 0) {
         for (const [p, b] of thirdParty) overrides.set(p, b)
-        log.info(`ide: 检测到第三方补丁（如汉化包），已无损保留 ${thirdParty.size} 个文件`)
+        log.info(`ide: phát hiện bản vá bên thứ ba (như gói bản địa hóa), đã bảo toàn nguyên vẹn ${thirdParty.size} tệp`)
       }
-    } catch { /* live 损坏时直接回退纯净原件 */ }
+    } catch { /* quay về dùng bản gốc sạch khi live bị hỏng */ }
   }
   const { buf, packedCount, unpackedCount } = packAsar(asar, overrides)
   log.info(`ide: packed=${packedCount} unpacked=${unpackedCount} size ${asar.size} → ${buf.length}`)
@@ -145,37 +145,37 @@ export function install(cfg, { apply = false, profile = null } = {}) {
   atomicWrite(tmp, buf)
   const v = verifyPacked(asar, tmp, { host: cfg.hostRoot, overrides, expectVersion: profile?.hostVersion || null })
   if (!v.ok) {
-    log.error('ide: 宿主口径自检不过 —— ' + v.reasons.join(', '))
+    log.error('ide: tự kiểm tra theo chuẩn ứng dụng chủ thất bại — ' + v.reasons.join(', '))
     return { changed: false, reason: 'verify-failed', reasons: v.reasons, tmp }
   }
-  log.ok('ide: 四条自检全过')
-  // macOS：asar 头变了，Info.plist 的完整性哈希必须同步（先算计划，算不出来就别落盘）
+  log.ok('ide: cả bốn bước tự kiểm tra đều đạt')
+  // macOS: phần đầu asar đã đổi, bắt buộc đồng bộ hàm băm toàn vẹn trong Info.plist (lập kế hoạch trước, nếu không tính được thì không ghi xuống đĩa)
   const integ = planAsarIntegritySync(cfg, buf)
   if (integ?.err) {
-    log.error('ide: macOS AsarIntegrity 同步计划失败，不落盘：' + integ.err)
+    log.error('ide: lập kế hoạch đồng bộ AsarIntegrity cho macOS thất bại, hủy ghi xuống đĩa: ' + integ.err)
     return { changed: false, reason: 'asar-integrity-sync' }
   }
   if (!existsSync(cfg.asarOrigPath)) copyAtomic(src.path, cfg.asarOrigPath)
-  // 运行中的 Electron 会占着 app.asar：rename 会 EPERM。先试 rename，再试覆盖写，
-  // 都失败就把产物留在 app.asar.new 并明确要求「关掉应用后再 ensure --apply」。
+  // Electron đang chạy sẽ khóa app.asar nên rename sẽ báo EPERM. Thử rename trước, rồi thử ghi đè trực tiếp;
+  // nếu cả hai đều thất bại thì giữ sản phẩm tại app.asar.new và yêu cầu rõ "thoát hẳn ứng dụng rồi chạy ensure --apply".
   try {
     renameSync(tmp, cfg.asarPath)
     applyIntegritySync(integ)
-    log.ok('ide: 已写入 app.asar（原件 ' + cfg.asarOrigPath + '）')
-    if (cfg.badge?.enabled) log.info('ide: 角标随 asar 生效，重启后用 agarmor badge check 复核（缺了用 badge push）')
+    log.ok('ide: đã ghi app.asar (bản gốc ' + cfg.asarOrigPath + ')')
+    if (cfg.badge?.enabled) log.info('ide: huy hiệu có hiệu lực cùng asar, sau khi khởi động lại dùng agarmor badge check để kiểm tra lại (nếu thiếu hãy chạy badge push)')
     return { changed: true, bytes: buf.length }
   } catch {
     try {
       copyFileSync(tmp, cfg.asarPath)
       rmSync(tmp, { force: true })
       applyIntegritySync(integ)
-      log.ok('ide: 已覆盖写入 app.asar')
+      log.ok('ide: đã ghi đè app.asar')
       return { changed: true, bytes: buf.length, via: 'copy' }
     } catch {
       const keep = cfg.asarPath + '.new'
       try { renameSync(tmp, keep) } catch {}
-      log.warn('ide: 应用占着 app.asar，写入失败 —— 产物留在 ' + keep)
-      log.warn('ide: 完全退出 Antigravity 后跑 agarmor ensure --apply 完成落盘')
+      log.warn('ide: ứng dụng đang khóa app.asar nên ghi thất bại — sản phẩm được giữ tại ' + keep)
+      log.warn('ide: hãy thoát hoàn toàn Antigravity rồi chạy agarmor ensure --apply để hoàn tất ghi đĩa')
       return { changed: false, reason: 'pending-restart', staged: keep }
     }
   }
@@ -183,13 +183,13 @@ export function install(cfg, { apply = false, profile = null } = {}) {
 
 export function rollback(cfg) {
   if (!existsSync(cfg.asarOrigPath)) return { restored: false, reason: 'no-original-backup' }
-  // 运行中的 Electron 占着 asar：rename 会 EPERM，退回覆盖写
+  // Electron đang chạy sẽ khóa asar nên rename sẽ báo EPERM, dự phòng bằng ghi đè trực tiếp
   const restore = () => {
     try { copyAtomic(cfg.asarOrigPath, cfg.asarPath) }
     catch { copyFileSync(cfg.asarOrigPath, cfg.asarPath) }
-    // 原件 (=出厂) 的头部哈希算得回来：还原 asar 后把 plist 哈希同步回去，否则启动时被完整性校验拒
+    // Có thể tính lại hàm băm phần đầu của bản gốc (xuất xưởng): sau khi khôi phục asar cần đồng bộ lại hàm băm trong plist, nếu không sẽ bị kiểm tra toàn vẹn chặn khi khởi động
     const integ = planAsarIntegritySync(cfg, readFileSync(cfg.asarPath))
-    if (integ?.err) log.warn('ide: 还原后 AsarIntegrity 同步失败：' + integ.err)
+    if (integ?.err) log.warn('ide: đồng bộ AsarIntegrity sau khi khôi phục thất bại: ' + integ.err)
     else applyIntegritySync(integ)
     return { restored: true }
   }

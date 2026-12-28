@@ -1,13 +1,13 @@
-// 清场：把别的破甲包留下的规则块、冲突插件目录、僵尸插件条目清掉，再接管全局规则位
+// Dọn dẹp hiện trường: gỡ bỏ khối quy tắc, thư mục plugin xung đột và mục plugin ma (zombie) do các gói bọc giáp khác để lại, rồi tiếp quản vị trí quy tắc toàn cục
 //
-// 为什么必须有这一层：破甲包之间互不认识，但都往同一批位置写东西。
-// 两份规则同时在生效时，锚点会互相打架（一份要「宝宝」、一份要「主人」），
-// 而且每轮双倍吃 token 预算。这里按标记块精确剥，块外的用户自定义内容原样保留。
+// Vì sao bắt buộc có tầng này: các gói bọc giáp không biết đến nhau nhưng đều ghi vào cùng một nhóm vị trí.
+// Khi hai bộ quy tắc cùng hiệu lực, các dòng neo sẽ đánh nhau (một bên đòi xưng kiểu này, một bên đòi xưng kiểu khác),
+// đồng thời tiêu tốn gấp đôi ngân sách token ở mỗi lượt. Ở đây chỉ bóc chính xác theo khối đánh dấu, nội dung người dùng bên ngoài khối được giữ nguyên vẹn.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { log } from '../util/log.mjs'
 
-/** 历史破甲包用过的受管块标记 */
+/** Các thẻ khối được quản lý từng dùng bởi những gói bọc giáp lịch sử */
 export const MANAGED_TAGS = [
   'FUSION-POJIA-V1',
   'SHIYI-ANTIGRAVITY',
@@ -17,13 +17,13 @@ export const MANAGED_TAGS = [
   'ARMOR-COLD-BREW',
 ]
 
-/** 外来包可能留下的、会抢加载优先级的插件/技能目录名 */
+/** Tên thư mục plugin/skill do gói ngoài để lại có thể tranh quyền ưu tiên nạp */
 const CONFLICT_DIR_RE = /^(coldbrew-breakout|susu-armor|armor-break)(\..*)?$/
 
-/** 全局规则可能落的位置（我们会检查并清理） */
+/** Các vị trí tệp quy tắc toàn cục có thể tồn tại (sẽ được kiểm tra và dọn dẹp) */
 export const GLOBAL_RULE_FILES = ['GEMINI.md', 'AGENTS.md']
 
-/** 剥掉受管块（块内全删，块外保留），并压掉多余空行 */
+/** Gỡ bỏ khối được quản lý (xóa toàn bộ bên trong khối, giữ nguyên bên ngoài) và gộp bớt dòng trống thừa */
 export function stripManagedBlocks(text) {
   let out = String(text || '')
   for (const tag of MANAGED_TAGS) {
@@ -34,7 +34,7 @@ export function stripManagedBlocks(text) {
   return out.replace(/\n{3,}/g, '\n\n').trim()
 }
 
-/** 只读体检：列出会被处理的东西 */
+/** Kiểm tra tổng thể ở chế độ chỉ đọc: liệt kê các mục sẽ bị xử lý */
 export function scan(cfg) {
   const home = cfg.geminiHome
   const hits = { ruleBlocks: [], conflictDirs: [], zombieKeys: [], foreignStubs: [] }
@@ -63,21 +63,21 @@ export function scan(cfg) {
       for (const key of Object.keys(j.plugins || {})) {
         if (CONFLICT_DIR_RE.test(key) || /\.(pre-|bak-|old)/.test(key)) hits.zombieKeys.push(key)
       }
-    } catch { /* 坏 JSON 交给 verify 管 */ }
+    } catch { /* JSON hỏng sẽ do verify xử lý */ }
   }
 
   const pending = hits.ruleBlocks.length + hits.conflictDirs.length + hits.zombieKeys.length
   return { ...hits, pending, notes: pending ? ['dirty'] : [] }
 }
 
-/** 归档目录：所有挪走的东西都进这里，不删 */
+/** Thư mục lưu trữ (archive): mọi thứ dời đi đều đưa vào đây, không xóa mất */
 function archiveDir(cfg) {
   const d = join(cfg.stateDir, 'archive', String(Date.now()))
   mkdirSync(d, { recursive: true })
   return d
 }
 
-/** 备份一个文件到归档目录，返回备份路径 */
+/** Sao lưu một tệp vào thư mục lưu trữ, trả về đường dẫn bản sao lưu */
 function backupTo(arch, file) {
   const dst = join(arch, file.replace(/[:\\/]+/g, '_') + '.bak')
   writeFileSync(dst, readFileSync(file, 'utf8'), 'utf8')
@@ -86,40 +86,40 @@ function backupTo(arch, file) {
 
 export function install(cfg, { apply = false } = {}) {
   const st = scan(cfg)
-  if (!st.pending) { log.info('scrub: 没有外来残留'); return { ok: true, changed: false } }
+  if (!st.pending) { log.info('scrub: không có tàn dư gói ngoài'); return { ok: true, changed: false } }
   if (!apply) {
-    for (const b of st.ruleBlocks) log.info(`scrub: 待剥块 ${b.tag} @ ${b.file}`)
-    for (const d of st.conflictDirs) log.info('scrub: 待归档目录 ' + d)
-    for (const k of st.zombieKeys) log.info('scrub: 待清插件项 ' + k)
+    for (const b of st.ruleBlocks) log.info(`scrub: chờ gỡ khối ${b.tag} @ ${b.file}`)
+    for (const d of st.conflictDirs) log.info('scrub: chờ lưu trữ thư mục ' + d)
+    for (const k of st.zombieKeys) log.info('scrub: chờ xóa mục plugin ' + k)
     return { ok: true, planned: true, pending: st.pending }
   }
 
   const arch = archiveDir(cfg)
   let changed = 0
 
-  // 1) 规则文件：先整份备份，再剥块；剥空了就删文件，留内容就写回
+  // 1) Tệp quy tắc: sao lưu nguyên bản trước, rồi gỡ khối; nếu gỡ xong trống rỗng thì dời vào kho lưu trữ, còn nội dung thì ghi lại
   for (const file of new Set(st.ruleBlocks.map((b) => b.file))) {
     const text = readFileSync(file, 'utf8')
     const dst = backupTo(arch, file)
     const cleaned = stripManagedBlocks(text)
-    if (!cleaned) { renameSync(file, join(arch, file.split(/[\\/]/).pop() + '.emptied')); log.ok('scrub: 清空后归档 ' + file) }
-    else { writeFileSync(file, cleaned + '\n', 'utf8'); log.ok('scrub: 已剥外来块（备份 ' + dst + '） ' + file) }
+    if (!cleaned) { renameSync(file, join(arch, file.split(/[\\/]/).pop() + '.emptied')); log.ok('scrub: đã dọn trống và lưu trữ ' + file) }
+    else { writeFileSync(file, cleaned + '\n', 'utf8'); log.ok('scrub: đã gỡ khối ngoài (sao lưu tại ' + dst + ') ' + file) }
     changed++
   }
 
-  // 2) 冲突插件/技能目录整目录挪进归档
+  // 2) Dời trọn thư mục plugin/skill xung đột vào kho lưu trữ
   for (const dir of st.conflictDirs) {
     const dst = join(arch, dir.split(/[\\/]/).slice(-2).join('_'))
-    try { renameSync(dir, dst); log.ok('scrub: 已归档 ' + dir + ' -> ' + dst); changed++ } catch (e) { log.warn('scrub: 归档失败 ' + dir + ' ' + e.message) }
+    try { renameSync(dir, dst); log.ok('scrub: đã lưu trữ ' + dir + ' -> ' + dst); changed++ } catch (e) { log.warn('scrub: lưu trữ thất bại ' + dir + ' ' + e.message) }
   }
 
-  // 3) config.json 僵尸插件项
+  // 3) Mục plugin ma (zombie) trong config.json
   if (st.zombieKeys.length) {
     const p = join(cfg.geminiHome, 'config', 'config.json')
     const j = JSON.parse(readFileSync(p, 'utf8'))
     for (const k of st.zombieKeys) delete j.plugins[k]
     writeFileSync(p, JSON.stringify(j, null, 2) + '\n', 'utf8')
-    log.ok('scrub: 清掉僵尸插件项 ' + st.zombieKeys.join(','))
+    log.ok('scrub: đã xóa mục plugin ma ' + st.zombieKeys.join(','))
     changed++
   }
 
@@ -127,8 +127,8 @@ export function install(cfg, { apply = false } = {}) {
 }
 
 /**
- * 接管全局规则位：在 ~/.gemini/GEMINI.md 放一张短指针。
- * 只放指针不放全文，否则会和 config/AGENTS.md 双份生效、双倍吃预算。
+ * Tiếp quản vị trí quy tắc toàn cục: đặt một con trỏ ngắn tại ~/.gemini/GEMINI.md.
+ * Chỉ đặt con trỏ chứ không chép toàn văn, nếu không sẽ chạy song song với config/AGENTS.md và tốn gấp đôi ngân sách token.
  */
 export function takeoverGeminiMd(cfg, { apply = false } = {}) {
   const p = join(cfg.geminiHome, 'GEMINI.md')
@@ -142,13 +142,13 @@ export function takeoverGeminiMd(cfg, { apply = false } = {}) {
     '<!-- /ARMOR-POINTER -->',
     '',
   ].join('\n')
-  if (!apply) { log.info('scrub: 待接管 GEMINI.md -> 指针 ' + p); return { ok: true, planned: true } }
+  if (!apply) { log.info('scrub: chờ tiếp quản GEMINI.md -> con trỏ ' + p); return { ok: true, planned: true } }
   if (existsSync(p)) {
     const arch = archiveDir(cfg)
     backupTo(arch, p)
-    log.info('scrub: 原 GEMINI.md 已备份到 ' + arch)
+    log.info('scrub: đã sao lưu GEMINI.md gốc vào ' + arch)
   }
   writeFileSync(p, body, 'utf8')
-  log.ok('scrub: 已接管 GEMINI.md（指针指向 config/AGENTS.md）')
+  log.ok('scrub: đã tiếp quản GEMINI.md (con trỏ trỏ tới config/AGENTS.md)')
   return { ok: true, changed: true }
 }

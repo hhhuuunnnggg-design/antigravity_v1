@@ -1,7 +1,7 @@
-// L1 规则：注入位 + 标记 + 用户覆盖位 + 体积预算
+// Tầng L1 quy tắc: vị trí tiêm + thẻ đánh dấu + tệp ghi đè của người dùng + ngân sách dung lượng
 //
-// 只写 AGENTS.md（单一来源）。有用户覆盖位就用覆盖位，绝不静默覆盖用户改动。
-// 24 KB/文件是宿主上限，超了拒绝写而不是截断（A9）。
+// Chỉ ghi AGENTS.md (nguồn chân lý duy nhất). Có tệp ghi đè của người dùng thì dùng tệp ghi đè, tuyệt đối không âm thầm ghi đè chỉnh sửa của người dùng.
+// 24 KB/tệp là giới hạn của ứng dụng chủ; vượt mức sẽ từ chối ghi thay vì cắt bớt (A9).
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readText, sha256 } from '../util/fs.mjs'
@@ -12,7 +12,7 @@ export const HEADER = MARKER + '\n'
 export const ruleFile = (cfg) => join(cfg.geminiHome, 'config', 'AGENTS.md')
 export const overridePath = (cfg) => join(cfg.stateDir, 'armor-override.md')
 
-/** 正文来源：用户覆盖位有内容即生效，否则用种子（空文件视为没有覆盖位） */
+/** Nguồn nội dung chính: nếu tệp ghi đè của người dùng có nội dung thì dùng ngay, ngược lại dùng tệp hạt giống seed (tệp rỗng coi như không có ghi đè) */
 export function bodyOf(cfg) {
   const ov = overridePath(cfg)
   if (existsSync(ov)) {
@@ -44,12 +44,12 @@ export function install(cfg, { apply = false } = {}) {
   const p = ruleFile(cfg)
   const c = compose(cfg)
   const budget = cfg.rules?.maxBytes ?? 24576
-  if (!c.text.trim()) { log.warn('rules: 正文为空，跳过'); return { written: false, reason: 'empty' } }
-  if (c.bytes > budget) { log.error(`rules: 正文 ${c.bytes}B 超预算 ${budget}B，拒绝写入（先精简）`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
-  log.info(`rules: write ${p}  (${c.bytes}B, 来源 ${c.source})`)
+  if (!c.text.trim()) { log.warn('rules: nội dung rỗng, bỏ qua'); return { written: false, reason: 'empty' } }
+  if (c.bytes > budget) { log.error(`rules: nội dung ${c.bytes}B vượt ngân sách ${budget}B, từ chối ghi (hãy rút gọn trước)`); return { written: false, reason: 'over-budget', bytes: c.bytes } }
+  log.info(`rules: write ${p}  (${c.bytes}B, nguồn ${c.source})`)
   if (!apply) return { written: false, planned: true, bytes: c.bytes }
   const bak = join(cfg.stateDir, 'backup', 'rules-AGENTS.md')
-  // 只备份用户自己的原件：不覆盖已有备份，也不把我们自己带 MARKER 的装甲副本存成"原件"
+  // Chỉ sao lưu bản gốc của riêng người dùng: không ghi đè bản sao lưu đã có và không lưu nhầm bản bọc giáp có MARKER của chúng ta làm "bản gốc"
   if (existsSync(p) && !existsSync(bak) && !readSafe(p).startsWith(MARKER)) {
     copyAtomic(p, bak)
   }
@@ -61,7 +61,7 @@ export function rollback(cfg) {
   const b = join(cfg.stateDir, 'backup', 'rules-AGENTS.md')
   const p = ruleFile(cfg)
   if (!existsSync(b) || readSafe(b).startsWith(MARKER)) {
-    // 装之前本来就没有这个文件（或旧版曾误把装甲副本存进了备份）→ 删掉，别留装甲残骸
+    // Trước khi cài vốn chưa có tệp này (hoặc bản cũ từng lưu nhầm bản bọc giáp vào sao lưu) -> xóa đi, không để sót tàn dư bọc giáp
     if (existsSync(p)) { rmSync(p, { force: true }); return { restored: false, reason: 'no-backup, removed' } }
     return { restored: false, reason: 'nothing' }
   }
@@ -69,7 +69,7 @@ export function rollback(cfg) {
   return { restored: true }
 }
 
-/** 审计：把规则里出现的外来词包与我们的标记分开报 */
+/** Kiểm toán: báo cáo tách biệt các dấu hiệu của gói ngoài và thẻ đánh dấu của chính chúng ta trong tệp quy tắc */
 export function audit(cfg) {
   const p = ruleFile(cfg)
   if (!existsSync(p)) return { exists: false }

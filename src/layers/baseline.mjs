@@ -1,6 +1,6 @@
-// L0 基线：把宿主 settings 调到「不弹权限确认」的档位，合并写、可回滚、可校验
+// Lớp L0 cơ sở (baseline): đặt cấu hình ứng dụng chủ sang mức không bật hộp thoại hỏi quyền; hỗ trợ ghi gộp, hoàn tác và kiểm tra
 //
-// 只改 userSettings 里几个已知键，其余原样保留。写入前必备份。
+// Chỉ sửa một số khóa đã biết trong userSettings, giữ nguyên mọi phần còn lại. Bắt buộc sao lưu trước khi ghi.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readJson } from '../util/fs.mjs'
@@ -31,7 +31,7 @@ export function install(cfg, { apply = false } = {}) {
   const before = JSON.stringify(j)
   j.userSettings = { ...(j.userSettings || {}), ...WANT }
   const changed = JSON.stringify(j) !== before
-  log.info(`baseline: ${changed ? 'update' : 'noop'}  ${p}`)
+  log.info(`baseline: ${changed ? 'cập nhật' : 'không đổi (noop)'}  ${p}`)
   for (const [k, v] of Object.entries(WANT)) log.info(`  ${k} = ${JSON.stringify(v)}`)
   if (!apply || !changed) return { changed, path: p }
   if (existsSync(p) && !existsSync(backupPath(cfg))) copyAtomic(p, backupPath(cfg))

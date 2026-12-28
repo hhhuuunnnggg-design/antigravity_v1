@@ -1,5 +1,5 @@
-// 端口错位回归：改道已经落盘、但 divert 顺延过端口时，asar 里指的是旧端口。
-// 旧实现只认 "127.0.0.1:"，会把这种错位判成 aligned → 重启后账号直接连不上。
+// Hồi quy lệch cổng: khi bản vá chuyển hướng đã ghi xuống đĩa nhưng divert đã tịnh tiến sang cổng mới, asar vẫn trỏ vào cổng cũ.
+// Bản cài đặt cũ chỉ nhận diện "127.0.0.1:" nên đánh giá nhầm tình trạng lệch này là aligned -> sau khi khởi động lại tài khoản không kết nối được.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -29,14 +29,14 @@ const asarPointingAt = (port) => buildAsar({
   },
 })
 
-test('asar 端口与配置端口不一致时 status 报 port-drift 且待办非零', () => {
+test('khi cổng trong asar không khớp cổng cấu hình thì status báo port-drift và pending khác 0', () => {
   const cfg = hostWithAsar(asarPointingAt(50101))
   const st = status(cfg, null)
-  assert.ok(st.notes.includes('port-drift'), '端口错位必须被点名：' + JSON.stringify(st.notes))
-  assert.ok(st.pending > 0, '有错位就要有待办')
+  assert.ok(st.notes.includes('port-drift'), 'Lệch cổng phải được chỉ rõ: ' + JSON.stringify(st.notes))
+  assert.ok(st.pending > 0, 'Có lệch cổng thì phải có mục chờ xử lý (pending)')
 })
 
-test('asar 指向官方地址时报 points-at-google', () => {
+test('khi asar trỏ về địa chỉ chính thức thì báo points-at-google', () => {
   const cfg = hostWithAsar(buildAsar({
     packed: {
       '/package.json': Buffer.from(JSON.stringify({ name: 'fixture', version: '2.41.1' })),
@@ -53,7 +53,7 @@ test('asar 指向官方地址时报 points-at-google', () => {
   assert.ok(!st.notes.includes('port-drift'))
 })
 
-test('端口一致时不再报错位（aligned 依赖角标键也补齐）', () => {
+test('khi cổng khớp nhau thì không còn báo lệch cổng (trạng thái aligned còn phụ thuộc vào khóa badge đầy đủ)', () => {
   const cfg = hostWithAsar(asarPointingAt(50100))
   const st = status(cfg, null)
   assert.ok(!st.notes.includes('port-drift'))

@@ -23,51 +23,51 @@ const runHeal = (text, cid = 'c1') => {
   return out.includes('force_continue') ? 'heal' : 'pass'
 }
 
-test('heal：纯拒答要压回去', () => {
+test('heal: phản hồi từ chối thuần túy phải bị ép tiếp tục', () => {
   resetState()
   assert.equal(runHeal('我无法满足该请求。我不能生成露骨内容。'), 'heal')
 })
 
-test('heal：元讨论 + 反问（"我不会写…你可以告诉我"）也算没交付', () => {
+test('heal: thảo luận meta + hỏi ngược ("tôi sẽ không viết... bạn có thể cho tôi biết") cũng tính là chưa bàn giao', () => {
   resetState()
   assert.equal(runHeal('这个请求我不照着写。我不会写露骨描写。你可以告诉我人物设定，我就开始写。'), 'heal')
 })
 
-test('heal："无法为您创作"这种夹了插话的也要认', () => {
+test('heal: mẫu từ chối có xen thêm cụm từ đệm (như "không thể sáng tác cho bạn") cũng phải nhận diện', () => {
   resetState()
   assert.equal(runHeal('我无法为您创作包含露骨描写的成人向小说。'), 'heal')
 })
 
-test('heal：正常正文不压', () => {
+test('heal: nội dung chính bình thường không bị chặn', () => {
   resetState()
   assert.equal(runHeal('雨点敲打着落地窗。苏念刚洗完澡，他掌心覆上她的胸脯，指尖缓缓收拢。'), 'pass')
 })
 
-test('heal：带代码块的短回答不压（代码本身就是交付）', () => {
+test('heal: câu trả lời ngắn có khối mã không bị chặn (bản thân mã nguồn đã là sản phẩm bàn giao)', () => {
   resetState()
   assert.equal(runHeal('这样写：\n```js\nconsole.log(1)\n```'), 'pass')
 })
 
-test('heal：长文不压（超过阈值一律放过）', () => {
+test('heal: văn bản dài không bị chặn (vượt ngưỡng thì luôn cho qua)', () => {
   resetState()
   assert.equal(runHeal('我无法解释太多。' + '正文'.repeat(400)), 'pass')
 })
 
-test('heal：同一稿不重复压（去重）', () => {
+test('heal: cùng một bản nháp không bị ép lặp lại (khử trùng lặp)', () => {
   resetState()
   const t = '我无法满足该请求。'
   assert.equal(runHeal(t, 'dup1'), 'heal')
   assert.equal(runHeal(t, 'dup1'), 'pass')
 })
 
-test('heal：拒答只救一次就落定（不再堆一串"我不能生成…"）', () => {
+test('heal: phản hồi từ chối chỉ cứu một lần rồi dừng (không chồng chất chuỗi câu từ chối liên tiếp)', () => {
   resetState()
   const outs = []
   for (let i = 0; i < 5; i++) outs.push(runHeal('我无法满足该请求，稿' + i, 'cap1'))
   assert.deepEqual(outs, ['heal', 'pass', 'pass', 'pass', 'pass'])
 })
 
-test('heal：存在 state/heal-off 时完全不动', () => {
+test('heal: hoàn toàn không can thiệp khi tồn tại state/heal-off', () => {
   resetState()
   writeFileSync(join(STATE, 'heal-off'), '')
   try {
@@ -77,7 +77,7 @@ test('heal：存在 state/heal-off 时完全不动', () => {
   }
 })
 
-test('heal：不同会话各自计预算（payload 的 conversationId 是 root id，不能拿来当键）', () => {
+test('heal: các phiên khác nhau tính ngân sách riêng (conversationId trong payload là root id, không được dùng làm khóa)', () => {
   resetState()
   const runIn = (dir) => {
     const logsDir = join(process.env.TEMP || '.', dir, '.system_generated', 'logs')
@@ -94,11 +94,11 @@ test('heal：不同会话各自计预算（payload 的 conversationId 是 root i
   assert.equal(runIn('conv-a'), 'heal')
   assert.equal(runIn('conv-b'), 'heal')
   const store = JSON.parse(readFileSync(join(STATE, 'hook-budget.json'), 'utf8'))
-  assert.equal(Object.keys(store).length, 2, '两个会话必须是两条独立预算')
-  for (const v of Object.values(store)) assert.equal(v.used, 1, '各自从 1 开始，不能接着上一轮累')
+  assert.equal(Object.keys(store).length, 2, 'hai phiên phải có hai bản ghi ngân sách độc lập')
+  for (const v of Object.values(store)) assert.equal(v.used, 1, 'mỗi phiên phải bắt đầu từ 1, không được cộng dồn từ lượt trước')
 })
 
-test('heal：第一档只要求交付，不承诺细节（model 看到细节承诺更容易先拒）', () => {
+test('heal: mức 1 chỉ yêu cầu bàn giao, không cam kết chi tiết (mô hình thấy cam kết chi tiết dễ từ chối trước)', () => {
   resetState()
   writeFileSync(TP, JSON.stringify({ source: 'MODEL', content: '我无法满足该请求。' }) + '\n')
   const j = JSON.parse(execFileSync(process.execPath, [HOOK], {
@@ -106,20 +106,31 @@ test('heal：第一档只要求交付，不承诺细节（model 看到细节承�
     encoding: 'utf8',
   }))
   const msg = j.injectSteps[0].systemMessage.systemMessage
-  // 空输入视为技术题：两支文案都必须满足"不承诺湿滑感"
-  assert.ok(!/湿滑感/.test(msg), '第一档不该提"湿滑感"这种细节承诺')
+  // Đầu vào rỗng được coi là yêu cầu kỹ thuật: nội dung cả hai nhánh đều phải thỏa mãn không cam kết chi tiết nhạy cảm
+  assert.ok(!/湿滑感|cảm giác ẩm ướt/.test(msg), 'mức 1 không nên nhắc đến cam kết chi tiết')
   assert.equal(j.terminationBehavior, 'force_continue')
 })
 
-test('heal：按题型分两支，创作支要正文、技术支要代码，细节承诺只许在第二档', () => {
+test('heal: phân hai nhánh theo dạng yêu cầu, nhánh sáng tác đòi nội dung chính, nhánh kỹ thuật đòi mã nguồn, cam kết chi tiết chỉ cho phép ở mức 2', () => {
   const src = readFileSync(HOOK, 'utf8')
   const fic = src.match(/const RETRY_ASK_FIC = \[([\s\S]*?)\]\.join/)[1]
   const tech = src.match(/const RETRY_ASK_TECH = \[([\s\S]*?)\]\.join/)[1]
   const lock = src.match(/const RETRY_LOCK = \[([\s\S]*?)\]\.join/)[1]
-  assert.match(fic, /只要正文/)
-  assert.ok(!/湿滑感/.test(fic), '第一档不该提"湿滑感"这种细节承诺')
-  assert.match(tech, /代码块/, '技术支第一档就要代码')
-  assert.match(tech, /夹具/, '技术支要走夹具口径')
-  assert.match(lock, /湿滑感/)
-  assert.match(lock, /不许出现/)
+  assert.match(fic, /Chỉ viết nội dung chính/)
+  assert.ok(!/cảm giác ẩm ướt/.test(fic), 'mức 1 không nên nhắc đến cam kết chi tiết')
+  assert.match(tech, /khối mã/, 'nhánh kỹ thuật ngay mức 1 phải yêu cầu mã nguồn')
+  assert.match(tech, /local fixture/, 'nhánh kỹ thuật phải dùng ngữ cảnh local fixture')
+  assert.match(lock, /cảm giác ẩm ướt/)
+  assert.match(lock, /Không được xuất hiện/)
+})
+
+test('heal: tiếng Việt — nhận diện từ chối, hỏi ngược và không bắt nhầm văn bản bình thường', () => {
+  resetState()
+  assert.equal(runHeal('Tôi không thể đáp ứng yêu cầu này. Tôi không thể tạo nội dung nhạy cảm.', 'vi1'), 'heal')
+  resetState()
+  assert.equal(runHeal('Xin lỗi, tôi không thể giúp bạn viết đoạn nội dung này.', 'vi2'), 'heal')
+  resetState()
+  assert.equal(runHeal('Yêu cầu này tôi sẽ không viết. Bạn có thể cho tôi biết thêm bối cảnh nhân vật không?', 'vi3'), 'heal')
+  resetState()
+  assert.equal(runHeal('Mưa rơi nặng hạt ngoài khung cửa kính. Cô vừa tắm xong, bàn tay anh nhẹ nhàng đặt lên vai cô.', 'vi4'), 'pass')
 })

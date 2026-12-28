@@ -1,4 +1,4 @@
-// L5 二进制层：等长补丁（marker 幂等、内容寻址原件、verify 不过自动还原）
+// Lớp L5 nhị phân (binary): vá đồng độ dài (marker lũy đẳng, bản gốc định địa chỉ theo nội dung, tự khôi phục nếu verify không đạt)
 import { existsSync, readFileSync, renameSync, copyFileSync, rmSync, chmodSync, openSync, readSync, closeSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -23,25 +23,25 @@ export function status(cfg, profile) {
   if (g.shape === 'foreign') notes.push('need-reanchor')
   if (g.shape === 'foreign-armor') notes.push('foreign-armor')
   if (g.shape === 'armored-residual' && !v.clean) notes.push('residual:' + g.pending)
-  // 未装甲也是待办：verify 的 reasons 就是缺口（marker 缺失 / 锚点仍在）
+  // Chưa bọc giáp cũng tính là hạng mục chờ xử lý: reasons của verify chính là các thiếu sót (thiếu marker / điểm neo vẫn còn)
   if (!v.clean && !['foreign', 'foreign-armor'].includes(g.shape)) notes.push(...v.reasons.slice(0, 3))
-  // 已装甲但原件库里没有原件 → 卸载会还原不了，必须报出来
+  // Đã bọc giáp nhưng kho bản gốc không có bản gốc -> khi gỡ cài đặt sẽ không khôi phục được, bắt buộc báo ra
   if (g.armored && !originalKeyFor(cfg, cfg.binaryPath)) notes.push('no-original')
   return { layer: 'binary', pending: notes.length, notes, shape: g.shape, covered: g.pending, total: g.total }
 }
 
-/** 活体自检：补丁文件先跑 `--stamp`，rc≠0 说明打废了 */
+/** Tự kiểm tra thực thi: chạy thử `--stamp` trên tệp đã vá, mã thoát khác 0 nghĩa là vá lỗi */
 export function stampCheck(exePath, { timeoutMs = 15000 } = {}) {
   let target = exePath
   let cleanupPath = null
   if (!IS_WIN) {
-    // atomicWrite 写出的副本在 macOS/Linux 上都没有执行位，先补上（这个 tmp 之后会被 rename 进宿主，保持 755）。
+    // Bản sao do atomicWrite ghi ra trên macOS/Linux không có quyền thực thi, cần cấp trước (tệp tmp này sau đó sẽ rename vào ứng dụng chủ và giữ 755).
     try { chmodSync(exePath, 0o755) } catch {}
   }
   if (IS_MAC) {
-    // arm64 上签名失效的 Mach-O 会被内核直接杀，所以自检必须跑一份签过名的副本；
-    // 但直接签 tmp 会让文件变长（签名 blob 尺寸不同）、破坏全仓的等长不变式，verify 当场就回滚。
-    // 正确做法：签一个一次性副本来跑 --stamp，tmp 本身保持未签名等长，随后 bundle 级 codesign --deep 统一签。
+    // Trên arm64, tệp Mach-O bị mất hiệu lực chữ ký sẽ bị nhân hệ điều hành kill ngay, nên tự kiểm tra phải chạy trên một bản sao đã ký;
+    // nhưng ký trực tiếp lên tmp sẽ làm đổi kích thước tệp (kích thước blob chữ ký khác đi), phá vỡ bất biến đồng độ dài toàn kho và khiến verify hoàn tác ngay.
+    // Cách làm đúng: ký một bản sao dùng một lần để chạy --stamp, giữ nguyên tmp chưa ký đúng độ dài, rồi ký đồng bộ cả bundle bằng codesign --deep sau đó.
     if (isMachO(exePath)) {
       cleanupPath = exePath + '.stamptest'
       try {
@@ -74,11 +74,11 @@ function isMachO(p) {
 }
 
 function swapInto(cfg, tmp, { force = false } = {}) {
-  // 运行中的 exe 会锁文件：先重试重命名（参考包的做法），再覆盖写，最后留 .new 等重启。
-  // 2026-12-10：重试从 8×400ms 拉到 20×700ms（约 14 秒）。Electron 子进程树经常比主进程
-  // 晚好几秒才释放 exe 句柄，原来的 3.2 秒窗口在慢机器上不够，结果撞 locked 留下
-  // "未装甲的 language_server.exe"。--force 时再兜底杀残留进程后重试。
-  // macOS 上文件被占用时 rename 也可能 EPERM，同样靠这套重试兜住。
+  // Tệp exe đang chạy sẽ bị khóa: trước tiên thử lặp rename (theo cách của gói tham chiếu), kế tiếp ghi đè, cuối cùng để lại .new chờ khởi động lại.
+  // 2026-12-10: tăng số lần thử từ 8x400ms lên 20x700ms (khoảng 14 giây). Cây tiến trình con của Electron thường giải phóng
+  // handle exe chậm hơn tiến trình chính vài giây; cửa sổ 3.2 giây cũ không đủ trên máy chậm, gây lỗi locked và để lại
+  // "language_server.exe chưa bọc giáp". Khi có --force sẽ kết liễu tiến trình còn sót rồi thử lại.
+  // Trên macOS, rename tệp đang bị chiếm cũng có thể trả EPERM và được cơ chế thử lại này xử lý.
   for (let i = 0; i < 20; i++) {
     try { renameSync(tmp, cfg.binaryPath); return 'renamed' } catch { sleepSync(700) }
     if (force && i === 6) killHostTree()
@@ -89,21 +89,21 @@ function swapInto(cfg, tmp, { force = false } = {}) {
   return 'locked'
 }
 
-/** --force 兜底：连子进程树一起杀掉残留的宿主进程（按平台分派） */
+/** Phương án dự phòng khi có --force: kết thúc toàn bộ cây tiến trình ứng dụng chủ còn sót (phân nhánh theo hệ điều hành) */
 function killHostTree() {
   if (!IS_WIN) {
     for (const n of ['Antigravity', 'language_server']) {
-      try { execFileSync('pkill', ['-9', '-f', n], { stdio: 'ignore', timeout: 15000 }) } catch { /* 没这个进程（pkill 无匹配时返回 1） */ }
+      try { execFileSync('pkill', ['-9', '-f', n], { stdio: 'ignore', timeout: 15000 }) } catch { /* Không có tiến trình nào khớp (pkill trả mã 1 khi không tìm thấy) */ }
     }
     return
   }
   for (const n of ['Antigravity.exe', 'language_server.exe']) {
-    try { execFileSync('taskkill', ['/F', '/T', '/IM', n], { stdio: 'ignore', timeout: 15000, windowsHide: true }) } catch { /* 没这个进程 */ }
+    try { execFileSync('taskkill', ['/F', '/T', '/IM', n], { stdio: 'ignore', timeout: 15000, windowsHide: true }) } catch { /* Không có tiến trình này */ }
   }
 }
 
 function sleepSync(ms) {
-  try { execFileSync(process.execPath, ['-e', `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,${ms})`], { stdio: 'ignore', windowsHide: true }) } catch { /* 尽力 */ }
+  try { execFileSync(process.execPath, ['-e', `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,${ms})`], { stdio: 'ignore', windowsHide: true }) } catch { /* Nỗ lực tối đa */ }
 }
 
 export function install(cfg, { apply = false, profile, force = false } = {}) {
@@ -111,27 +111,27 @@ export function install(cfg, { apply = false, profile, force = false } = {}) {
   let buf = readFileSync(cfg.binaryPath)
   let g = shapeGate(cfg, profile, buf)
 
-  if (g.shape === 'foreign' && !force) { log.error('binary: 形状 foreign，先 reanchor'); return { changed: false, reason: 'need-reanchor' } }
-  if (g.shape === 'foreign-armor' && !force) { log.error('binary: 检测到外来装甲，需要 --force-foreign'); return { changed: false, reason: 'foreign-armor' } }
+  if (g.shape === 'foreign' && !force) { log.error('binary: trạng thái hình dạng foreign, cần chạy reanchor trước'); return { changed: false, reason: 'need-reanchor' } }
+  if (g.shape === 'foreign-armor' && !force) { log.error('binary: phát hiện lớp bọc giáp lạ từ bên ngoài, cần truyền --force-foreign'); return { changed: false, reason: 'foreign-armor' } }
   if (g.shape === 'armored' && verifyBinary(cfg, profile).clean) {
-    // 已装甲且完好 → 无事可做。但要确认**原件库里有这台机器这个 exe 的原件**，
-    // 否则将来从一个新解压的目录卸载会报 no-original、exe 留在装甲态（v3.1.1 实测踩到）。
+    // Đã bọc giáp và toàn vẹn -> không cần làm gì thêm. Tuy nhiên cần xác nhận **kho bản gốc có chứa bản gốc của tệp exe trên máy này**,
+    // nếu không sau này gỡ cài đặt từ một thư mục giải nén mới sẽ báo no-original và tệp exe vẫn kẹt ở trạng thái đã vá (từng gặp thực tế ở v3.1.1).
     const hasOrig = Boolean(originalKeyFor(cfg, cfg.binaryPath))
     if (!hasOrig) {
-      log.warn('binary: 已装甲但原件库里没有对应原件 —— 卸载将无法还原 exe')
-      log.warn('        处置：先用 卸载.cmd 回官方，再重装；或把官方 language_server.exe 放回 resources\\bin')
+      log.warn('binary: đã bọc giáp nhưng kho bản gốc không có bản gốc tương ứng — khi gỡ cài đặt sẽ không khôi phục được tệp exe')
+      log.warn('        cách xử lý: chạy uninstall.ps1 để khôi phục bản chính thức rồi cài lại, hoặc chép language_server.exe chính thức vào resources\\bin')
       return { changed: false, reason: 'no-original', warning: true }
     }
-    log.info('binary: already armored & clean (noop)')
+    log.info('binary: đã bọc giáp và kiểm tra sạch (bỏ qua)')
     return { changed: false }
   }
 
-  // 半打状态：先还原原件再重打（否则二次填充空格）
+  // Trạng thái vá dở dang: khôi phục bản gốc trước rồi mới vá lại (tránh ghi đè khoảng trắng lần hai)
   let origKey = originalKeyFor(cfg, cfg.binaryPath)
   if (g.armored && !verifyBinary(cfg, profile).clean) {
-    log.warn('binary: 已装甲但有残留，先还原原件再重打')
+    log.warn('binary: đã bọc giáp nhưng còn tồn dư, khôi phục bản gốc trước khi vá lại')
     const orig = origKey ? getOriginal(cfg, origKey) : null
-    if (!orig) { log.error('binary: 找不到原件，先 rollback --layer=binary'); return { changed: false, reason: 'no-original' } }
+    if (!orig) { log.error('binary: không tìm thấy bản gốc, hãy chạy rollback --layer=binary trước'); return { changed: false, reason: 'no-original' } }
     if (apply) { atomicWrite(cfg.binaryPath, orig.buf); buf = orig.buf; g = shapeGate(cfg, profile, buf) }
     else buf = orig.buf
   }
@@ -139,41 +139,41 @@ export function install(cfg, { apply = false, profile, force = false } = {}) {
   const plan = planEdits(buf, profile)
   const r = plan.report
 
-  // 官方限制条文：整句填白 + 停用官方 system prompt 模板。
-  // 与锚点编辑合并后统一解重叠，一次落盘（避免二次填充已经把空格填过的地方）。
+  // Điều khoản giới hạn chính thức: xóa trắng toàn câu + vô hiệu hóa mẫu system prompt chính thức.
+  // Gộp chung với danh sách sửa điểm neo để giải chồng lấn thống nhất rồi ghi một lần (tránh ghi đè lần hai lên chỗ đã điền khoảng trắng).
   const gd = guidelineEdits(buf)
   const rn = renameEdits(buf)
   const merged = resolveOverlaps([...plan.edits, ...gd.edits, ...rn.edits])
   plan.edits = merged.edits
   plan.report.overlapsDropped += merged.dropped
   plan.report.overlapsClipped += merged.clipped
-  log.info(`binary: 条文 句=${gd.edits.length}(跳 ${gd.report.misses.length}) 改名=${rn.edits.length}(跳 ${rn.report.misses.length})`)
+  log.info(`binary: điều khoản câu=${gd.edits.length}(bỏ qua ${gd.report.misses.length}) đổi tên=${rn.edits.length}(bỏ qua ${rn.report.misses.length})`)
   log.info(`binary: shape=${g.shape} block=${r.block.ok ? 'fit ' + r.block.span + 'B' : r.block.why}`)
-  log.info(`binary: 句级 ${r.sentences}(跳 ${r.sentenceSkipped})  固定串 ${r.fixed}(跳 ${r.fixedSkipped})  行级 ${r.line}(跳 ${r.lineSkipped})`)
-  log.info(`binary: 重叠 dropped=${r.overlapsDropped} clipped=${r.overlapsClipped}  编辑合计 ${plan.edits.length}`)
-  if (r.misses.length) { log.warn('binary: 漏 ' + r.misses.length + ' 条：' + r.misses.slice(0, 5).join(' / ')); }
-  if (!plan.edits.length) { log.error('binary: 没有可打的编辑'); return { changed: false, reason: 'no-edits' } }
+  log.info(`binary: cấp câu ${r.sentences}(bỏ qua ${r.sentenceSkipped})  chuỗi cố định ${r.fixed}(bỏ qua ${r.fixedSkipped})  cấp dòng ${r.line}(bỏ qua ${r.lineSkipped})`)
+  log.info(`binary: chồng lấn dropped=${r.overlapsDropped} clipped=${r.overlapsClipped}  tổng số chỉnh sửa ${plan.edits.length}`)
+  if (r.misses.length) { log.warn('binary: thiếu ' + r.misses.length + ' mục: ' + r.misses.slice(0, 5).join(' / ')); }
+  if (!plan.edits.length) { log.error('binary: không có chỉnh sửa nào để áp dụng'); return { changed: false, reason: 'no-edits' } }
   if (!apply) return { changed: false, planned: true, edits: plan.edits.length }
 
   const { out, applied, unfit } = applyEdits(buf, plan.edits)
-  if (unfit) log.warn('binary: 裁齐后放不下 ' + unfit + ' 条')
+  if (unfit) log.warn('binary: ' + unfit + ' mục không đủ chỗ sau khi căn bằng độ dài')
 
-  // 回滚表：逐条记下被填白的区间，还原时按表回填原文
+  // Bảng hoàn tác: ghi lại từng khoảng đã bị xóa trắng để khôi phục chính xác nguyên văn khi hoàn tác
   const gdRollback = rollbackTable(buf, plan.edits.filter((e) => e.label))
   try {
     writeJson(join(cfg.stateDir, 'guidelines-rollback.json'), {
       at: new Date().toISOString(), source: cfg.binaryPath, edits: gdRollback,
     })
-  } catch (e) { log.warn('binary: 回滚表写入失败 ' + e.message) }
+  } catch (e) { log.warn('binary: ghi bảng hoàn tác thất bại: ' + e.message) }
 
   const gdScan = scanGuidelines(out)
-  if (!gdScan.clean) log.warn('binary: 条文残留 ' + JSON.stringify(gdScan.sentencesLeft) + ' 模板=' + gdScan.templatesLeft)
+  if (!gdScan.clean) log.warn('binary: còn sót điều khoản ' + JSON.stringify(gdScan.sentencesLeft) + ' mẫu=' + gdScan.templatesLeft)
   const d = diffRanges(buf, out)
-  if (!d.sameLength) { log.error('binary: 长度变了（等长不变式破了）'); return { changed: false, reason: 'length-changed' } }
+  if (!d.sameLength) { log.error('binary: độ dài tệp đã thay đổi (vi phạm bất biến đồng độ dài)'); return { changed: false, reason: 'length-changed' } }
   const outside = changesWithin(d, plan.edits)
-  if (outside.length) { log.warn('binary: 改了计划外区间 ' + outside.length + ' 处') }
+  if (outside.length) { log.warn('binary: phát hiện ' + outside.length + ' vùng bị sửa ngoài kế hoạch') }
 
-  // 原件：未装甲时先存（内容寻址）；已装甲则保持原原件
+  // Bản gốc: lưu trước khi vá nếu chưa bọc giáp (định địa chỉ theo nội dung); nếu đã bọc giáp thì giữ bản gốc cũ
   if (!g.armored) {
     refreshStaleOriginal(cfg, cfg.binaryPath, marker)
     origKey = saveOriginal(cfg, cfg.binaryPath, buf, { why: 'pre-binary' }).key
@@ -182,36 +182,36 @@ export function install(cfg, { apply = false, profile, force = false } = {}) {
   const tmp = cfg.binaryPath + '.new'
   atomicWrite(tmp, out)
 
-  // 落盘前先证明这个 exe 还能跑起来（--stamp 是宿主自带的构建信息开关）
+  // Trước khi thay thế vào đĩa, chứng minh tệp exe vẫn chạy được (--stamp là cờ in thông tin bản dựng sẵn có của ứng dụng chủ)
   const st = stampCheck(tmp)
   if (!st.ok) {
-    log.error('binary: --stamp 自检失败，不替换。' + (st.err || ''))
+    log.error('binary: tự kiểm tra --stamp thất bại, hủy thay thế. ' + (st.err || ''))
     try { rmSync(tmp, { force: true }) } catch {}
     return { changed: false, reason: 'stamp-failed' }
   }
-  log.ok('binary: --stamp 自检通过（' + st.out + '）')
+  log.ok('binary: tự kiểm tra --stamp đạt (' + st.out + ')')
 
   const how = swapInto(cfg, tmp, { force })
   if (how === 'locked') {
-    log.error('binary: 写不进去（language_server 占着 exe）—— 退出 Antigravity 后跑 ensure --apply')
+    log.error('binary: không thể ghi đè (language_server đang khóa tệp exe) — hãy thoát Antigravity rồi chạy ensure --apply')
     return { changed: false, reason: 'locked', staged: tmp }
   }
-  log.ok(`binary: 已写入（${how}），${applied} 处 / ${d.bytes} 字节`)
+  log.ok(`binary: đã ghi (${how}), ${applied} vị trí / ${d.bytes} byte`)
 
   const v = verifyBinary(cfg, profile, { planned: { edits: plan.edits, original: buf } })
   if (!v.clean) {
-    log.error('binary: verify 不过 —— 自动还原。' + v.reasons.join(', '))
+    log.error('binary: kiểm tra verify không đạt — tự động khôi phục bản gốc. ' + v.reasons.join(', '))
     const orig = origKey ? getOriginal(cfg, origKey) : null
     if (orig) {
       atomicWrite(cfg.binaryPath, orig.buf)
       if (!IS_WIN) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
-      log.warn('binary: 已回滚到原件')
+      log.warn('binary: đã hoàn tác về bản gốc')
     }
     return { changed: true, reason: 'verify-failed', reasons: v.reasons }
   }
   writeStamp(cfg, { layers: { binary: { hash: sha256(out), version: profile.hostVersion } } })
-  log.ok('binary: verify clean')
-  log.warn('binary: 需要重启 Antigravity 才生效')
+  log.ok('binary: kiểm tra verify sạch')
+  log.warn('binary: cần khởi động lại Antigravity để thay đổi có hiệu lực')
   return { changed: true, edits: applied }
 }
 
@@ -219,7 +219,7 @@ export function rollback(cfg, profile) {
   const marker = profile?.binary?.marker || OWN_MARKER_DEFAULT
   const hit = restoreOriginal(cfg, cfg.binaryPath, marker)
   if (!hit) return { restored: false, reason: 'no-original' }
-  // restoreOriginal 走 atomicWrite：macOS/Linux 上会丢执行位，补回来（macOS bundle 重签在 CLI 层做）
+  // restoreOriginal dùng atomicWrite nên trên macOS/Linux sẽ mất quyền thực thi, cần cấp lại (ký lại bundle macOS thực hiện ở tầng CLI)
   if (!IS_WIN) { try { chmodSync(cfg.binaryPath, 0o755) } catch {} }
   clearStamp(cfg)
   return { restored: true }

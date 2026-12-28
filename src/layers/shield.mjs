@@ -1,9 +1,9 @@
-// 账号风控熔断器 + 实时请求遥测台账（零外部依赖）
+// Bộ ngắt mạch chống kiểm soát rủi ro tài khoản + sổ cái đo từ xa theo thời gian thực (không phụ thuộc bên ngoài)
 //
-// 事故背景（Issue #26 / #43）：
-//   短时间内连续撞 Google 服务端内容拦截（Prohibited Use / content safety filters / 429）时，
-//   若继续自动重试等于拿同一个账号连撞风控墙，轻则 3 倍烧额度、重则触发账号封禁。
-//   熔断器按滑动时间窗记账：达阈值立即进入 COOLING 冷却态，自动抑制上游重试并向 HUD 亮红警。
+// Bối cảnh sự cố (Issue #26 / #43):
+//   Khi liên tục đụng bộ lọc nội dung phía máy chủ Google trong thời gian ngắn (Prohibited Use / content safety filters / 429),
+//   việc tiếp tục tự động thử lại đồng nghĩa với lấy cùng một tài khoản húc liên tiếp vào tường kiểm soát rủi ro — nhẹ thì đốt gấp 3 lần hạn mức, nặng thì bị khóa tài khoản.
+//   Bộ ngắt mạch ghi sổ theo cửa sổ thời gian trượt: chạm ngưỡng sẽ lập tức chuyển sang trạng thái làm nguội COOLING, tự động ức chế thử lại thượng nguồn và bật cảnh báo đỏ lên HUD.
 
 const PROHIBITED_RE = /Prohibited Use|account.*suspended|policy violation|abuse/i
 const CLOUD_FILTER_RE = /blocked by Gemini'?s filters|This request was blocked|content safety filters/i

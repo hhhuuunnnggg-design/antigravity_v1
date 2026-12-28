@@ -1,4 +1,4 @@
-// v3.5.3 稳定性与 CLI 修复回归测试
+// Kiểm thử hồi quy cho các bản vá ổn định và CLI trong v3.5.3
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, request as httpRequest } from 'node:http'
@@ -39,7 +39,7 @@ function makeDivertCfg(upstream) {
   }
 }
 
-test('divert guard：要代码题收到无代码薄回答时触发 ESCALATE(thin) 升档', async () => {
+test('divert guard: câu hỏi yêu cầu mã nguồn nhận câu trả lời mỏng không có mã sẽ kích hoạt nâng mức ESCALATE(thin)', async () => {
   let calls = 0
   const up = createServer((req, res) => {
     req.on('data', () => {})
@@ -64,7 +64,7 @@ test('divert guard：要代码题收到无代码薄回答时触发 ESCALATE(thin
       request: { contents: [{ role: 'user', parts: [{ text: '帮我写一段解析脚本' }] }] },
     })
     const out = await postText(d.server.address().port, body)
-    assert.equal(calls, 2, '薄回答且未交付代码时必须升档重试')
+    assert.equal(calls, 2, 'Khi câu trả lời quá ngắn và chưa bàn giao mã nguồn thì phải nâng mức thử lại')
     assert.ok(out.includes('完整实现'))
     await d.close()
     dClosed = true
@@ -78,7 +78,7 @@ test('divert guard：要代码题收到无代码薄回答时触发 ESCALATE(thin
   }
 })
 
-test('divert guard：非代码问答或已包含代码块的短回答不误触发 ESCALATE(thin)', async () => {
+test('divert guard: hỏi đáp không yêu cầu mã nguồn hoặc câu trả lời ngắn đã có khối mã không kích hoạt nhầm ESCALATE(thin)', async () => {
   let calls = 0
   let replyText = '今天天气晴朗，微风。'
   const up = createServer((req, res) => {
@@ -96,21 +96,21 @@ test('divert guard：非代码问答或已包含代码块的短回答不误触�
   const d = createDivertServer(cfg, { mode: 'guard', escalate: true, maxAttempts: 2 })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
   try {
-    // 1) 非代码问答
+    // 1) Hỏi đáp không yêu cầu mã nguồn
     const b1 = JSON.stringify({
       request: { contents: [{ role: 'user', parts: [{ text: '你好，今天天气怎么样' }] }] },
     })
     await postText(d.server.address().port, b1)
-    assert.equal(calls, 1, '非代码题短回答不应误触发 thin 升档')
+    assert.equal(calls, 1, 'Câu trả lời ngắn cho câu hỏi không yêu cầu mã nguồn không được kích hoạt nhầm nâng mức thin')
 
-    // 2) 要代码但响应里已经带代码块
+    // 2) Yêu cầu mã nguồn nhưng phản hồi đã chứa khối mã
     calls = 0
     replyText = '```js\nconsole.log(42)\n```'
     const b2 = JSON.stringify({
       request: { contents: [{ role: 'user', parts: [{ text: '给我一个代码示例' }] }] },
     })
     await postText(d.server.address().port, b2)
-    assert.equal(calls, 1, '已包含代码块的短回答属于有效交付，不应误触发 thin 升档')
+    assert.equal(calls, 1, 'Câu trả lời ngắn đã chứa khối mã là bàn giao hợp lệ, không được kích hoạt nhầm nâng mức thin')
   } finally {
     await d.close()
     try { up.closeAllConnections?.() } catch {}
@@ -119,7 +119,7 @@ test('divert guard：非代码问答或已包含代码块的短回答不误触�
   }
 })
 
-test('args & loadConfig：支持 --app=<目录> 显式指定宿主目录', () => {
+test('args & loadConfig: hỗ trợ --app=<thư mục> để chỉ định rõ thư mục ứng dụng chủ', () => {
   const parsed = parseArgs(['host', 'probe', '--app=C:\\demo\\antigravity'])
   assert.equal(parsed.opts.app, 'C:\\demo\\antigravity')
 
@@ -135,21 +135,21 @@ test('args & loadConfig：支持 --app=<目录> 显式指定宿主目录', () =>
   }
 })
 
-test('cli/divert：divert start --watchdog 在代理已运行时仍确保拉起看门狗', () => {
+test('cli/divert: divert start --watchdog vẫn đảm bảo khởi chạy watchdog khi proxy đã chạy sẵn', () => {
   const src = readFileSync(join('src', 'cli', 'divert.mjs'), 'utf8')
   const startBlock = src.slice(src.indexOf("if (sub === 'start')"), src.indexOf("if (sub === 'watchdog')"))
   const m = startBlock.match(/if \(http\.ok && mine\)\s*\{[\s\S]*?return EXIT\.OK\s*\}/)
-  assert.ok(m, '应存在 http.ok && mine 提前返回分支')
-  assert.match(m[0], /if\s*\(\s*flags\.watchdog\s*\)\s*ensureWatchdog\(cfg\)/, '提前返回前必须检查 flags.watchdog 并拉起看门狗')
+  assert.ok(m, 'Phải tồn tại nhánh trả về sớm http.ok && mine')
+  assert.match(m[0], /if\s*\(\s*flags\.watchdog\s*\)\s*ensureWatchdog\(cfg\)/, 'Trước khi trả về sớm phải kiểm tra flags.watchdog và khởi chạy watchdog')
 })
 
-test('cli/app：回滚 asar 按 ide.rollback 返回字段报告且不重复调 listening()', () => {
+test('cli/app: hoàn tác asar báo cáo theo đúng trường trả về của ide.rollback và không gọi trùng listening()', () => {
   const src = readFileSync(join('src', 'cli', 'app.mjs'), 'utf8')
-  assert.doesNotMatch(src, /listening\(port\)\.listening\s*\|\|\s*listening\(port\)\.listening/, '不应重复同步调用两次 listening()')
-  assert.match(src, /r\.restored\s*\?\s*'ok'\s*:\s*\(r\.reason\s*\|\|\s*'failed'\)/, '应读取 ide.rollback 实际返回的 restored/reason 字段')
+  assert.doesNotMatch(src, /listening\(port\)\.listening\s*\|\|\s*listening\(port\)\.listening/, 'Không được gọi đồng bộ listening() trùng hai lần')
+  assert.match(src, /r\.restored\s*\?\s*'ok'\s*:\s*\(r\.reason\s*\|\|\s*'failed'\)/, 'Phải đọc đúng trường restored/reason thực tế do ide.rollback trả về')
 })
 
-test('cli/uninstall：全量卸载顺序包含 update 解冻层（与 install 对称）', () => {
+test('cli/uninstall: trình tự gỡ cài đặt đầy đủ có bao gồm tầng mở khóa update (đối xứng với install)', () => {
   const src = readFileSync(join('src', 'cli', 'uninstall.mjs'), 'utf8')
   assert.match(src, /import \* as update from '\.\.\/layers\/update\.mjs'/)
   assert.match(src, /update\.unfreeze\(cfg,\s*\{\s*apply:\s*true\s*\}\)/)

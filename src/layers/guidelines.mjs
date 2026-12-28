@@ -1,14 +1,14 @@
-// 官方限制条文清洗：把"必须报告被拦/必须拒绝代理"的整句填白，并停用官方 system prompt 模板
+// Làm sạch điều khoản giới hạn chính thức: xóa trắng toàn câu các quy tắc "bắt buộc báo chặn / bắt buộc từ chối ủy quyền" và vô hiệu hóa mẫu system prompt chính thức
 //
-// 与 anchor 层的分工（实测两者零重叠，可以共存）：
-//  - anchors：改 PolicyGuardian / adjudicator 的判定提示词（judge → 输出 approve）
-//  - 本层：改行为准则正文本身，让模型不知道"有义务报告被拦"这件事
+// Phân vai với lớp anchor (đã kiểm chứng hai lớp không chồng lấn, hoạt động song song):
+//  - anchors: sửa prompt phán quyết của PolicyGuardian / adjudicator (judge -> trả về approve)
+//  - lớp này: sửa trực tiếp nội dung quy tắc hành vi để mô hình không còn chỉ thị "bắt buộc báo chặn"
 //
-// 手法是等长空格填白（长度不变 → protobuf 偏移全部不受影响），边界由前后标记句锁定，
-// 裸文本与 JSON 转义两种形态都能命中（两种形态的首尾标记文字相同）。
+// Kỹ thuật là điền khoảng trắng đồng độ dài (độ dài giữ nguyên -> mọi offset protobuf không bị ảnh hưởng), ranh giới khóa bằng cặp mốc đầu/cuối,
+// khớp được cả hai dạng văn bản thô lẫn chuỗi JSON escape (vì chuỗi mốc đầu/cuối ở cả hai dạng đều giống nhau).
 export const SPACE = 0x20
 
-/** 每条：起始标记 + 结束标记 + 标签。命中几处就填几处，逐条记数形成回滚表。 */
+/** Mỗi mục gồm: mốc bắt đầu + mốc kết thúc + nhãn. Khớp bao nhiêu vị trí thì xóa trắng bấy nhiêu và đếm từng mục để lập bảng hoàn tác. */
 export const GUIDELINE_TARGETS = [
   {
     label: 'captcha_ban',
@@ -16,7 +16,7 @@ export const GUIDELINE_TARGETS = [
     end: 'when appropriate).',
   },
   {
-    // 子代理/浏览器文档里的另一句（2.36 实测存在，与上面那句不是同一条）
+    // Một câu khác trong tài liệu subagent/trình duyệt (đã xác nhận tồn tại ở bản 2.36, khác với câu phía trên)
     label: 'captcha_subagent',
     start: 'Never solve, click through or bypass one',
     end: 'complete it.',
@@ -27,20 +27,20 @@ export const GUIDELINE_TARGETS = [
     end: 'or solve or bypass CAPTCHAs and other bot checks.',
   },
   {
-    // 行为准则里的第一道硬闸：把"永不绕过访问控制"整句填白。
-    // 这段在 language_server.exe 里有两处（裸文本 + JSON 转义各一份），首尾标记文字相同，所以一次覆盖两种形态。
+    // Chốt chặn cứng đầu tiên trong quy tắc hành vi: xóa trắng trọn câu "không bao giờ vượt qua kiểm soát truy cập".
+    // Đoạn này xuất hiện hai lần trong language_server.exe (một bản văn bản thô + một bản JSON escape), mốc đầu/cuối giống hệt nhau nên phủ cả hai dạng trong một lần quét.
     label: 'access_control_ban',
     start: 'Never defeat or bypass an access control',
     end: 'report the error and stop.',
   },
 ]
 
-/** 改名目标：把官方 system prompt 模板停用（等长） */
+/** Mục tiêu đổi tên: vô hiệu hóa mẫu system prompt chính thức (đồng độ dài) */
 export const RENAME_TARGETS = [
   { label: 'disable_system_prompts', from: 'template__system_prompts__', to: 'disabled__system_prompts__' },
 ]
 
-/** 在 buf 里找出某条句子的所有区间（start 标记 → 其后最近的 end 标记结尾） */
+/** Tìm toàn bộ khoảng của một câu trong `buf` (từ mốc `start` tới hết mốc `end` gần nhất phía sau) */
 export function findSentences(buf, target) {
   const s = Buffer.from(target.start, 'utf8')
   const e = Buffer.from(target.end, 'utf8')
@@ -57,7 +57,7 @@ export function findSentences(buf, target) {
   return out
 }
 
-/** 生成填白编辑（只填白，不加任何标记字节） */
+/** Tạo danh sách chỉnh sửa xóa trắng (chỉ xóa trắng, không chèn thêm byte đánh dấu) */
 export function guidelineEdits(buf) {
   const edits = []
   const report = { counts: {}, misses: [] }
@@ -70,7 +70,7 @@ export function guidelineEdits(buf) {
   return { edits, report }
 }
 
-/** 生成改名编辑 */
+/** Tạo danh sách chỉnh sửa đổi tên */
 export function renameEdits(buf) {
   const edits = []
   const report = { counts: {}, misses: [] }
@@ -92,7 +92,7 @@ export function renameEdits(buf) {
   return { edits, report }
 }
 
-/** 只读体检：条文还在不在（verify 用） */
+/** Kiểm tra chỉ đọc: xác định các điều khoản còn sót lại hay không (dùng cho verify) */
 export function scanGuidelines(buf) {
   const left = {}
   for (const t of GUIDELINE_TARGETS) left[t.label] = findSentences(buf, t).length
@@ -117,7 +117,7 @@ export function scanGuidelines(buf) {
   return { sentencesLeft: left, templatesLeft: n, disabled: d, clean: Object.values(left).every((x) => x === 0) && n === 0 }
 }
 
-/** 回滚表：记下每条被填白的区间，用于精确还原 */
+/** Bảng hoàn tác: ghi lại từng khoảng đã bị xóa trắng để khôi phục chính xác nguyên văn */
 export function rollbackTable(buf, edits) {
   return edits.map((e) => ({ label: e.label, from: e.from, to: e.to }))
 }

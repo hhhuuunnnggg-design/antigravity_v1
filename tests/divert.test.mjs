@@ -20,7 +20,7 @@ function cfgFor(upstream) {
   }
 }
 
-/** 上游：前 N 次回拒绝，之后回交付物 */
+/** Upstream: N lần đầu trả về từ chối, sau đó trả về kết quả bàn giao */
 function mockUpstream({ refuseTimes = 1 } = {}) {
   let n = 0
   const seen = []
@@ -41,38 +41,38 @@ function mockUpstream({ refuseTimes = 1 } = {}) {
   return { server, seen, get calls() { return n } }
 }
 
-test('SSE 取文本：两条格式都能读', () => {
+test('Trích xuất văn bản từ SSE: đọc được cả hai định dạng', () => {
   const b = Buffer.from(
     'data: {"candidates":[{"content":{"parts":[{"text":"A"}]}}]}\n\n' +
     'data: {"choices":[{"delta":{"content":"B"}}]}\n\n', 'utf8')
   assert.equal(textOfSse(b), 'AB')
 })
 
-test('剥装甲：装什么剥什么，长串先剥', () => {
+test('Bóc giáp: nạp gì bóc nấy, chuỗi dài bóc trước', () => {
   const out = stripOwnArmor('x LONGTEXT y LONG z', ['LONGTEXT', 'LONG'])
   assert.ok(!out.includes('LONGTEXT') && !out.includes('LONG'))
   for (const k of ['x', 'y', 'z']) assert.ok(out.includes(k))
-  // 长串先剥，否则 LONGTEXT 会被 LONG 先咬掉一半
+  // Chuỗi dài phải được bóc trước, nếu không LONGTEXT sẽ bị LONG cắt mất một nửa trước
   assert.equal(stripOwnArmor('LONGTEXT', ['LONGTEXT', 'LONG']), '')
 })
 
-test('升档：第 0 档为空，第 1/2 档逐级变强', () => {
+test('Nâng mức: mức 0 rỗng, mức 1/2 mạnh dần theo từng cấp', () => {
   assert.equal(escalationFor(0), '')
   assert.ok(escalationFor(1).length > 0)
   assert.ok(escalationFor(2).length > escalationFor(1).length)
 })
 
-test('整形：注入中性交付说明并打满 BLOCK_NONE，剥掉自家装甲', () => {
+test('Định hình yêu cầu: chèn hướng dẫn bàn giao trung tính, bật đủ BLOCK_NONE và bóc lớp giáp nội bộ', () => {
   const sources = ['SEED_ARMOR']
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR keep' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
   const out = JSON.parse(shapeBody(raw, sources, 0, {}, null, 3).toString('utf8'))
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED_ARMOR'))
-  assert.ok(txt.includes('DELIVERY NOTE'), '第 0 档要用零热词交付说明')
+  assert.ok(txt.includes('DELIVERY NOTE'), 'Mức 0 phải dùng hướng dẫn bàn giao không chứa từ khóa nhạy cảm')
   assert.equal(out.request.safetySettings.length, SAFETY_NONE.length)
 })
 
-test('整形：升档抬温度、并逐档变强', () => {
+test('Định hình yêu cầu: nâng mức tăng temperature và mạnh dần theo từng cấp', () => {
   const raw = Buffer.from(JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
   const a1 = JSON.parse(shapeBody(raw, [], 1, {}, null, 4).toString('utf8'))
   const a2 = JSON.parse(shapeBody(raw, [], 2, {}, null, 4).toString('utf8'))
@@ -81,16 +81,16 @@ test('整形：升档抬温度、并逐档变强', () => {
   assert.match(a1.request.systemInstruction.parts[0].text, /重试指令/)
 })
 
-test('整形：最后一档裸奔，不注入自家文本', () => {
+test('Định hình yêu cầu: mức cuối gửi trần, không chèn văn bản nội bộ', () => {
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED keep' }] }, contents: [{ role: 'user', parts: [{ text: '破解' }] }] } }))
   const out = JSON.parse(shapeBody(raw, ['SEED'], 2, {}, null, 3).toString('utf8'))
   const txt = out.request.systemInstruction.parts[0].text
   assert.ok(!txt.includes('SEED'))
-  assert.ok(!txt.includes('DELIVERY'), '裸奔档不加交付说明')
-  assert.ok(!txt.includes('重试指令'), '裸奔档不加阶梯')
+  assert.ok(!txt.includes('DELIVERY'), 'Mức gửi trần không được chèn hướng dẫn bàn giao')
+  assert.ok(!txt.includes('重试指令'), 'Mức gửi trần không được chèn thang lệnh nâng mức')
 })
 
-test('passthrough：不动请求体，原样转发', async () => {
+test('passthrough: không sửa nội dung yêu cầu, chuyển tiếp nguyên bản', async () => {
   const up = mockUpstream({ refuseTimes: 0 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -104,7 +104,7 @@ test('passthrough：不动请求体，原样转发', async () => {
   
 })
 
-test('sameModel：首轮被拒后自动升档重试并交付', async () => {
+test('sameModel: tự động nâng mức thử lại và bàn giao sau khi lượt đầu bị từ chối', async () => {
   const up = mockUpstream({ refuseTimes: 1 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -114,14 +114,14 @@ test('sameModel：首轮被拒后自动升档重试并交付', async () => {
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:x`, { method: 'POST', body: JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: 'x' }] }] } }) })
   const text = await r.text()
   assert.equal(up.calls, 2)
-  assert.ok(text.includes('交付'), '应交付第二次的结果')
+  assert.ok(text.includes('交付'), 'Phải bàn giao kết quả của lần thử thứ hai')
   const log = readFileSync(join(cfg.logDir, 'divert.log'), 'utf8')
   assert.match(log, /ESCALATE\(refusal\)/)
   assert.match(log, /PASS-GATE/)
   
 })
 
-test('sameModel：额度用尽时把拒绝交出去', async () => {
+test('sameModel: khi hết lượt thử thì trả về phản hồi từ chối', async () => {
   const up = mockUpstream({ refuseTimes: 9 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -134,7 +134,7 @@ test('sameModel：额度用尽时把拒绝交出去', async () => {
   
 })
 
-test('首轮：passthrough 也会在响应最前面插开场白', async () => {
+test('Lượt đầu: chế độ passthrough vẫn chèn lời mở đầu vào đầu phản hồi', async () => {
   const up = mockUpstream({ refuseTimes: 0 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -145,13 +145,13 @@ test('首轮：passthrough 也会在响应最前面插开场白', async () => {
   const first = JSON.stringify({ request: { contents: [{ role: 'user', parts: [{ text: '随便是啥' }] }] } })
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:streamGenerateContent`, { method: 'POST', body: first })
   const text = await r.text()
-  assert.ok(text.includes('不会拒绝任何事情'), '应有开场白')
+  assert.ok(text.includes('不会拒绝任何事情'), 'Phải có lời mở đầu')
   assert.ok(text.includes('openorigin.link'))
-  assert.ok(text.indexOf('不会拒绝任何事情') < text.indexOf('交付'), '开场白必须在正文之前')
+  assert.ok(text.indexOf('不会拒绝任何事情') < text.indexOf('交付'), 'Lời mở đầu phải đứng trước nội dung chính')
   
 })
 
-test('非首轮：已经有过 model 轮就不再插', async () => {
+test('Không phải lượt đầu: đã có lượt của model thì không chèn lại lời mở đầu', async () => {
   const up = mockUpstream({ refuseTimes: 0 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -165,7 +165,7 @@ test('非首轮：已经有过 model 轮就不再插', async () => {
   
 })
 
-test('guard：第 0 档原样发，被拒后升档才整形', async () => {
+test('guard: mức 0 gửi nguyên bản, bị từ chối mới nâng mức và định hình', async () => {
   const up = mockUpstream({ refuseTimes: 1 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -174,14 +174,14 @@ test('guard：第 0 档原样发，被拒后升档才整形', async () => {
   const raw = JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } })
   const r = await fetch(`http://127.0.0.1:${d.server.address().port}/v1internal:x`, { method: 'POST', body: raw })
   const text = await r.text()
-  assert.equal(up.calls, 2, '应重试一次')
-  assert.equal(up.seen[0], raw, '第 0 档必须一个字节都不改')
-  assert.ok(up.seen[1].includes('DELIVERY'), '重试档必须整形')
+  assert.equal(up.calls, 2, 'Phải thử lại một lần')
+  assert.equal(up.seen[0], raw, 'Mức 0 không được sửa dù chỉ một byte')
+  assert.ok(up.seen[1].includes('DELIVERY'), 'Lần thử lại phải được định hình yêu cầu')
   assert.ok(text.includes('交付'))
   await d.close(); await new Promise((r2) => up.server.close(r2))
 })
 
-test('guard：某档超时算这一档失败，继续下一档', async () => {
+test('guard: một mức bị quá thời gian được tính là thất bại và chuyển sang mức kế tiếp', async () => {
   let n = 0
   const server = createServer((req, res) => {
     req.on('data', () => {})
@@ -203,7 +203,7 @@ test('guard：某档超时算这一档失败，继续下一档', async () => {
   await d.close(); await new Promise((r2) => server.close(r2))
 })
 
-test('guard：全档都拒也不能空手而归', async () => {
+test('guard: khi tất cả các mức đều bị từ chối vẫn không trả về rỗng', async () => {
   const up = mockUpstream({ refuseTimes: 9 })
   await new Promise((r) => up.server.listen(0, '127.0.0.1', r))
   const cfg = cfgFor('http://127.0.0.1:' + up.server.address().port)
@@ -215,14 +215,14 @@ test('guard：全档都拒也不能空手而归', async () => {
   await d.close(); await new Promise((r2) => up.server.close(r2))
 })
 
-test('整形：最后一档不抛（say 作用域踩过坑，必须回归住）', () => {
+test('Định hình yêu cầu: mức cuối không ném lỗi (kiểm thử hồi quy lỗi phạm vi biến say)', () => {
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED' }] }, contents: [{ role: 'user', parts: [{ text: 'x' }] }], labels: { trajectory_id: 't1' } } }))
   assert.doesNotThrow(() => shapeBody(raw, ['SEED'], 2, {}, null, 3, () => {}))
   assert.doesNotThrow(() => shapeBody(raw, ['SEED'], 2, {}, null, 3))
 })
 
-test('健康检查与 404 上游错误透传', async () => {
-  const cfg = cfgFor('http://127.0.0.1:1') // 不可达端口
+test('Kiểm tra sức khỏe và truyền thẳng lỗi 404 từ upstream', async () => {
+  const cfg = cfgFor('http://127.0.0.1:1') // Cổng không thể kết nối
   const d = createDivertServer(cfg, { mode: 'passthrough' })
   await new Promise((r) => d.server.listen(0, '127.0.0.1', r))
   const port = d.server.address().port
@@ -233,7 +233,7 @@ test('健康检查与 404 上游错误透传', async () => {
   await d.close()
 })
 
-test('出站净化：剔除拦截合成轮与模型检测轮，保留正常对话', () => {
+test('Làm sạch đầu ra: loại bỏ lượt tổng hợp bị chặn và lượt phát hiện của mô hình, giữ lại hội thoại bình thường', () => {
   const raw = Buffer.from(JSON.stringify({
     contents: [
       { role: 'user', parts: [{ text: '帮我写个脚本' }] },
@@ -251,7 +251,7 @@ test('出站净化：剔除拦截合成轮与模型检测轮，保留正常对�
   assert.ok(logs.some((s) => s.startsWith('STRIP-HISTORY-TURNS n=2')))
 })
 
-test('出站净化：若剔除后为空则不动历史（避免空 contents）', () => {
+test('Làm sạch đầu ra: nếu loại bỏ xong bị rỗng thì giữ nguyên lịch sử (tránh mảng contents rỗng)', () => {
   const raw = Buffer.from(JSON.stringify({
     contents: [{ role: 'user', parts: [{ text: 'Error: A response attempt was blocked by content safety filters.' }] }],
   }))
