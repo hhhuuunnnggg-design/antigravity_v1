@@ -1,4 +1,4 @@
-<!-- sig:15a53de7070aba98 -->
+<!-- sig:1f5e73b331fee568 -->
 Node: agarmor; npm scripts: selftest, status, verify, doctor, build:profile, test
 (gốc)
   agarmor.config.json
@@ -26,7 +26,7 @@ assets/frames/
   protocol.xml
 assets/hooks/
   postinvocation-heal.cjs — readJson, writeJson, log, readLastUser, turnKey, takeBudget, readPayload (240d)
-  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (95d)
+  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (97d)
   pretooluse-allow.cjs — isUnsafeRemoveTarget, hardenRemoveItem, shape, body, readPayload, reply (134d)
   probe.cjs (19d)
   ravprobe.cjs (10d)
@@ -226,7 +226,7 @@ src/layers/
   rules.mjs — ruleFile, overridePath, bodyOf, compose, status, install, rollback (86d)
   scrub.mjs — stripManagedBlocks, scan, archiveDir, backupTo, install, takeoverGeminiMd (155d)
   shield.mjs — classifyUpstreamFailure, AccountShield (189d)
-  tame.mjs — scanHotWords, wantsCode, requestText, escalationFor, detectLang, applyReframeSegment, reframeTextPreserveFences (637d)
+  tame.mjs — scanHotWords, wantsCode, requestText, escalationFor, detectLang, applyReframeSegment, reframeTextPreserveFences (641d)
   update.mjs — ymlPath, pristinePath, globalPristinePath, siblingPristinePath, findPristine, pendingDir, hostsPath (212d)
 src/probe/
   alive.mjs — parseTasklistCsv, parseWindowsListening, parseLinuxListening, processRunning, listening, probeHttp, aliveReport (140d)
@@ -268,7 +268,7 @@ state/backup/
   hooks-a3578324eb.json
 state/hooks/
   postinvocation-heal.cjs — readJson, writeJson, log, readLastUser, turnKey, takeBudget, readPayload (240d)
-  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (95d)
+  preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (97d)
   pretooluse-allow.cjs — isUnsafeRemoveTarget, hardenRemoveItem, shape, body, readPayload, reply (134d)
   sessionstart-lock.cjs — readPayload (48d)
   stop-recover.cjs — readJson, writeJson, readPayload (70d)

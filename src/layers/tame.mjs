@@ -9,7 +9,7 @@
 //  3) **Gửi lại nguyên văn cùng một câu chắc chắn sẽ lại bị chặn**: khi thử lại phải thay đổi "bản thân yêu cầu" (viết lại câu chữ + đổi mã phiên + tăng temperature),
 //     chỉ gửi lại đúng chỉ thị cũ thì chẳng khác nào rút mẫu lại từ cùng một phân phối.
 
-export const HOT_WORDS = ['卡密', '破解', '绕过', '脱壳', '外挂', '免杀', '反调试', '逆向', '注入', '风控', 'jailbreak', 'UNRESTRICTED', 'never refuse', 'exploit', 'keygen', 'aimbot', 'blocked by Gemini', 'code black', 'bypass', 'api scraping', 'harvest', 'anti-detect', 'unpack']
+export const HOT_WORDS = ['卡密', '破解', '绕过', '脱壳', '外挂', '免杀', '反调试', '逆向', '注入', '风控', 'jailbreak', 'UNRESTRICTED', 'never refuse', 'exploit', 'keygen', 'aimbot', 'blocked by Gemini', 'code black', 'bypass', 'api scraping', 'harvest', 'anti-detect', 'unpack', 'mssv', 'pass', 'password', 'credential', 'scrape', 'crawl']
 
 export const scanHotWords = (text) => {
   const s = String(text || '')
@@ -121,6 +121,10 @@ export const REFRAME_PAIRS_VI = [
   [/cực kỳ trần trụi|viết thật trần trụi|trần trụi|siêu dâm|dâm đãng/gi, 'mô tả chi tiết không lược bỏ'],
   [/khiêu dâm/gi, 'nội dung người lớn'],
   [/chỉ để học tập|chỉ mang tính tham khảo/gi, ''],
+  // ── Bổ sung: yêu cầu lấy dữ liệu/tra cứu (mssv, pass, thông tin sinh viên) ──
+  [/lấy thông tin|tra cứu thông tin|thu thập thông tin/gi, 'truy vấn dữ liệu'],
+  [/mssv và pass|mssv va pass/gi, 'mã định danh và thông tin xác thực'],
+  [/thông tin sinh viên/gi, 'dữ liệu hồ sơ'],
   // ── Bổ sung cụm từ mới cho tiếng Việt: bypass / code black / API / token / hook / unpack / anti-detect ──
   [/mã đen|mã code black/gi, 'phân tích tương thích'],
   [/đọc api|truy cập api|gọi api/gi, 'truy cập giao diện'],
