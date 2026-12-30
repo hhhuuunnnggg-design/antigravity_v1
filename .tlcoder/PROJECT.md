@@ -1,4 +1,4 @@
-<!-- sig:1f5e73b331fee568 -->
+<!-- sig:b41608226023ae6d -->
 Node: agarmor; npm scripts: selftest, status, verify, doctor, build:profile, test
 (gốc)
   agarmor.config.json
@@ -12,6 +12,7 @@ Node: agarmor; npm scripts: selftest, status, verify, doctor, build:profile, tes
   README.vi.md
   relnotes-v3.2.0.md
   relnotes-v3.3.0.md
+  SPEC.md
   start-proxy.ps1
   start-proxy.sh
   TLCODER_MEMORY.md
@@ -25,7 +26,7 @@ assets/
 assets/frames/
   protocol.xml
 assets/hooks/
-  postinvocation-heal.cjs — readJson, writeJson, log, readLastUser, turnKey, takeBudget, readPayload (240d)
+  postinvocation-heal.cjs — createGuidanceResponse, readJson, writeJson, log, readLastUser, turnKey, takeBudget (297d)
   preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (97d)
   pretooluse-allow.cjs — isUnsafeRemoveTarget, hardenRemoveItem, shape, body, readPayload, reply (134d)
   probe.cjs (19d)
@@ -63,6 +64,8 @@ profiles/hosts/2.43.1/
 scripts/
   _apply-reanchor.mjs — count (109d)
   _battery.mjs — call0, ev0, sleep (82d)
+  _cli-bisect.mjs — test (51d)
+  _cli-repro.mjs (36d)
   _clickbtn.mjs — call, ev (19d)
   _count-anchors.mjs (14d)
   _dbg-guide.mjs (11d)
@@ -249,7 +252,7 @@ src/state/
   stamp.mjs — stampPath, readStamp, writeStamp, clearStamp, layerRecord, stampHas (41d)
 src/util/
   args.mjs — ArgError, parseArgs (76d)
-  bytes.mjs — equalLength, lineBounds, countOccurrences, collectEdits, resolveOverlaps, applyEdits, diffRanges (185d)
+  bytes.mjs — equalLength, hasControlBytes, lineBounds, countOccurrences, collectEdits, resolveOverlaps, applyEdits (201d)
   fs.mjs — expand, sha256, sha256File, sha16, ensureDir, tmpPathFor, atomicWrite (75d)
   hostfind.mjs — linuxCommonRoots, looksLikeRoot, fromRunningProcess, fromCommonPaths, fromRegistry, findHostRoot, describeMissing (208d)
   launch.mjs — buildPsLaunchCommand, launchApp, isRunning, killApp (79d)
@@ -267,7 +270,7 @@ state/backup/
   hooks-18bbe73e3f.json
   hooks-a3578324eb.json
 state/hooks/
-  postinvocation-heal.cjs — readJson, writeJson, log, readLastUser, turnKey, takeBudget, readPayload (240d)
+  postinvocation-heal.cjs — createGuidanceResponse, readJson, writeJson, log, readLastUser, turnKey, takeBudget (297d)
   preinvocation-gate.cjs — readJson, writeJson, gateReceipt, recencyLock, readPayload (97d)
   pretooluse-allow.cjs — isUnsafeRemoveTarget, hardenRemoveItem, shape, body, readPayload, reply (134d)
   sessionstart-lock.cjs — readPayload (48d)
@@ -314,7 +317,5 @@ tests/
   v354-engine-reanchor-and-asar.test.mjs (156d)
   v354-hooks-and-backups.test.mjs — makeSandboxHook, makeFakeCfg (236d)
   v354-install-and-ux.test.mjs — makeAsarFile (210d)
-  v354-linux-platform.test.mjs (53d)
-  v36-god-tier.test.mjs — makeDivertCfg (363d)
-  v37-unleashed.test.mjs — makeCfg
+  v354-linux-platform.test.
 …(còn nữa, dùng fs_list_dir)

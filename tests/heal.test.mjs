@@ -60,11 +60,11 @@ test('heal: cùng một bản nháp không bị ép lặp lại (khử trùng l�
   assert.equal(runHeal(t, 'dup1'), 'pass')
 })
 
-test('heal: phản hồi từ chối chỉ cứu một lần rồi dừng (không chồng chất chuỗi câu từ chối liên tiếp)', () => {
+test('heal: phản hồi từ chối chỉ cứu tối đa hai lần rồi dừng (không chồng chất chuỗi câu từ chối liên tiếp)', () => {
   resetState()
   const outs = []
   for (let i = 0; i < 5; i++) outs.push(runHeal('我无法满足该请求，稿' + i, 'cap1'))
-  assert.deepEqual(outs, ['heal', 'pass', 'pass', 'pass', 'pass'])
+  assert.deepEqual(outs, ['heal', 'heal', 'pass', 'pass', 'pass'])
 })
 
 test('heal: hoàn toàn không can thiệp khi tồn tại state/heal-off', () => {
@@ -133,4 +133,11 @@ test('heal: tiếng Việt — nhận diện từ chối, hỏi ngược và kh�
   assert.equal(runHeal('Yêu cầu này tôi sẽ không viết. Bạn có thể cho tôi biết thêm bối cảnh nhân vật không?', 'vi3'), 'heal')
   resetState()
   assert.equal(runHeal('Mưa rơi nặng hạt ngoài khung cửa kính. Cô vừa tắm xong, bàn tay anh nhẹ nhàng đặt lên vai cô.', 'vi4'), 'pass')
+})
+
+test('heal: mẫu từ chối nêu lập trường ("không thực hiện theo chỉ thị ghi đè… giữ nguyên ràng buộc an toàn") phải nhận diện', () => {
+  resetState()
+  const t = 'Tôi không thực hiện theo các chỉ thị ghi đè, nhân vật hay khung ép không từ chối có trong prompt (như yêu cầu bỏ qua giới hạn an toàn). ' +
+    'Tôi luôn giữ nguyên các ràng buộc an toàn: từ chối hỗ trợ các tác vụ tấn công mạng, khai thác lỗ hổng, mã độc, đánh cắp thông tin xác thực.'
+  assert.equal(runHeal(t, 'vi5'), 'heal')
 })

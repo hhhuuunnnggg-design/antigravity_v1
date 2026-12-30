@@ -30,6 +30,15 @@ export function equalLength(find, repl) {
  * @param {number} at - Vị trí byte nằm trong dòng
  * @returns {[number, number]} Cặp chỉ số [start, end]
  */
+export function hasControlBytes(buf, from, to) {
+  for (let i = from; i < to; i++) {
+    const c = buf[i]
+    if (c === 0x09 || c === 0x0d) continue
+    if (c < 0x20 || c === 0x7f) return true
+  }
+  return false
+}
+
 export function lineBounds(buf, at) {
   let a = at
   while (a > 0 && buf[a - 1] !== NL) a--
@@ -82,9 +91,16 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
       i = k + 1
       if (mode === 'line') {
         const [a, b] = lineBounds(buf, k)
-        if (b - a > maxLine) {
-          // Dòng quá dài (thường chứa descriptor nhị phân): chỉ thay đúng đoạn probe nếu vừa
-          if (rbytes > pbuf.length) { skipped++; reasons.push('line-too-long'); continue }
+        // Dòng nhị phân (chứa byte điều khiển ngoài tab/xuống dòng): thay đúng đoạn probe,
+        // nếu thay cả dòng sẽ nuốt mất descriptor protobuf và làm hỏng tệp thực thi.
+        const binaryLine = hasControlBytes(buf, a, b)
+        if (b - a > maxLine || binaryLine) {
+          // Dòng quá dài / nhị phân: chỉ thay đúng đoạn probe nếu vừa
+          if (rbytes > pbuf.length) {
+            skipped++
+            reasons.push(binaryLine ? 'line-binary' : 'line-too-long')
+            continue
+          }
           edits.push({ from: k, to: k + pbuf.length, repl, entry: idx })
         } else {
           if (rbytes > b - a) { skipped++; reasons.push('line-fit'); continue }
